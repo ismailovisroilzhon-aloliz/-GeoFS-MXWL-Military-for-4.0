@@ -1,35 +1,199 @@
-# License
+# GeoFS-MXWL-Military (v9.5 Stable & v10.0 DCS Multiplayer Demo)
 
-Copyright (c) 2026 mxwl-mesh-glb
+A DCS-inspired military combat userscript suite for **GeoFS 4.0** featuring a collimated fighter HUD, off-boresight JHMCS cueing, Gun Mode / Missile Mode weapon switching, EEGS lead-computing gun sight, APG-77 FCR B-Scope radar, 360-degree Threat Scope, 3D wing-pylon missiles, cockpit audio/voice alerts, and real-time Player-vs-Player (PvP) missile & countermeasure combat sync.
 
---- LICENSE TERMS --- This project is licensed under the Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0) License.
-
-Under this license, you are free to share and adapt the material for non-commercial purposes, provided you give appropriate credit to the original author, provide a link to the license, and indicate if changes were made.
-
-Thank You
-
-Visit: https://creativecommons.org/licenses/by-nc/4.0/ for the full legal terms.
+> **Original Author & License Credit:** Based on **GeoFS-MXWL-Military** by **mxwl-mesh-glb**, using 3D missile and pylon models hosted at `github.com/mxwl-mesh-glb/MXWL-ASSETS`. Licensed under **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)**. See [LICENSE.md](./LICENSE.md) for full attribution, legal terms, and modification log.
 
 ---
 
-## Attribution & Derivative Notice
+## Two Separate Script Files (Which One Should You Use?)
 
-This repository contains an adapted and extended version of **GeoFS-MXWL-Military**, originally created by **mxwl-mesh-glb**, and uses external 3D missile and hardpoint assets (`MXWL-ASSETS`) hosted by the original author.
+This project now provides **two separate userscript files**:
 
-- **Original Author:** mxwl-mesh-glb
-- **License:** Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)
-- **Full Legal Terms:** https://creativecommons.org/licenses/by-nc/4.0/
-- **No Endorsement / No Warranty:** Adaptations in this repository are independent community modifications and do not imply endorsement by the original author. The material is provided as-is without warranty of any kind.
-- **Non-Commercial Use Only:** You may not use this material or any derivative work for commercial purposes, and you may not apply legal terms or technological measures that restrict others from doing anything the license permits.
+| File | Version | Role | Best For |
+| :--- | :--- | :--- | :--- |
+| **`GeoFS-MXWL-Military-v9.5-fixed.txt`** | `v0.0.5` | **Stable Classic Edition** | Single-file, standalone Tampermonkey script with classic DCS HUD, FCR B-Scope radar, 3D hardpoints, 20mm guns, and missiles. Needs **no external server**. |
+| **`GeoFS-MXWL-Military-v10.0.js`** | `v0.0.11` | **New Demo Edition (Full DCS + PvP Multiplayer)** | Everything in `v9.5` **plus** `Shift+Q` Gun/Missile modes, EEGS gun funnel/pipper, BVR missile physics (PN + loft + energy bleed), Dynamic DLZ, Fox-3 Pitbull countdown, HUD contrast themes + GeoFS HUD suppression, ACM `BORE`/`VS`/JHMCS modes, Chaff vs. Flares split, `\` Threat Scope, and **real-time multiplayer PvP combat sync** (real Fox 1/2/3 alerts & real countermeasure missile spoofing). |
 
-## Summary of Changes Made to the Original Work
+> **Important:** Install only **one** of the two scripts active at a time in Tampermonkey/Violentmonkey so they do not duplicate HUD layers or key listeners.
 
-In compliance with the **CC BY-NC 4.0** requirement to indicate modifications across both `GeoFS-MXWL-Military-v9.5-fixed.txt` (Stable) and `GeoFS-MXWL-Military-v10.0.js` (Demo Edition):
+---
 
-1. **DCS-Style HUD, Built-in HUD Suppression & Contrast Themes (`renderDcsHud`):** Added a collimated HUD featuring pitch ladder, 0-degree horizon line, flight path marker, airspeed/altitude/heading tapes, G-load, Mach, Radar Altimeter, vertical speed, Dynamic Launch Zone (DLZ), `DAY` / `HI-CON` / `AMBER` modes (`Shift + H`), GeoFS HUD overlay suppression while armed, and cockpit-glass projection anchoring with off-boresight JHMCS cueing.
-2. **Weapon Mode Switching (`Shift + Q`):** Added a true Gun Mode (`20MM GUN / EEGS MODE`) vs. Missile Mode selector synchronizing HUD symbology and IR seeker audio while keeping `Q` missile cycling and `W`/`D` firing controls intact.
-3. **EEGS Gun Sight, 20mm Audio & Hit Detection:** Added curved stadiametric EEGS gun funnel lines, a 3D ECEF Level V lead-computing gun pipper, synthesized M61A1 20mm rotary cannon sound, and real 3D tracer segment-to-target hit sparks, HUD hit flashes, and 5-hit gun kills.
-4. **Realistic BVR Missile Kinematics & ACM Sub-Modes (`Shift + E`):** Added 3D Proportional Navigation lead-pursuit, long-range lofting, burn/drag energy bleed, `MISSED` / `TRASHED` outcomes, Dynamic DLZ (`Rmax`/`Rtr`/`Rmin`), Fox 3 Pitbull countdown (`T -> A`), and ACM `BORE` / `VS` Vertical Scan + high-off-boresight JHMCS seeker slaving.
-5. **APG-77 B-Scope Radar, 360-Degree Threat Scope (`\`) & Split Countermeasures (`MMB` / `Shift + C`):** Upgraded the radar to RWS/TWS/STT modes with BRAA/aspect readouts, click-to-lock, `[U]` hide toggle, added a draggable circular Threat Scope (`\` toggle), separated **Flares** (anti-Fox 2) from **Chaff** (anti-Fox 1/3), and fixed GeoFS Navigation Map z-index interference.
-6. **Real-Time PvP Multiplayer Sync & Real-Only Fox Alerts:** Added WebSocket/HTTP combat relay synchronization for real player-vs-player radar locks, live 3D missiles, `FOX 1` / `FOX 2` / `FOX 3` alerts, 20mm gun hits, and real countermeasure spoofing (with synthetic/fake nose-pointing alerts removed).
-7. **Audio, Voice Alerts, Clean Startup Loadout & GeoFS Key Conflict Fixes:** Added Sidewinder IR search/lock growl, Threat Scope chirps, cockpit voice alerts (*"Pull up"*, *"Over G"*, *"Warning"*, *"Splash one"*), missile-free default spawn with `[I]` loadout menu, depth-tested 3D explosions, and GeoFS-safe keybindings.
+## 1. Stable Classic Edition (`GeoFS-MXWL-Military-v9.5-fixed.txt`)
+
+A lightweight, proven standalone build containing all core systems:
+
+- **Clean Default Spawn & Anytime Loadout (`I`):**
+  - Aircraft spawns completely clean (**0 missiles** mounted).
+  - Press **`I`** on the ground or mid-flight to open the upper-right Loadout Panel, mix up to **3 missile types**, or click **`MISSILE FREE (CLEAN)`** to remove all stores.
+- **3D Wing & Fuselage Hardpoints + 5-Stage LOD Missiles:**
+  - Dedicated pylon slots for **Su-35** (up to 14), **F/A-18** (up to 8), **F-16** (up to 6), and **Rafale** (up to 6).
+  - Automatic 5-stage 3D LOD model switching at camera distances `150m / 400m / 1000m / 3000m` (`LOD_PERF_CAP = 50`).
+- **Collimated DCS HUD & Off-Boresight HMCS (`L`):**
+  - Displays airspeed, altitude, Mach, G-load, Radar Altimeter, vertical speed, heading tape, roll arc, pitch ladder, 0-degree horizon line, and drift-compensated Flight Path Marker.
+  - Anchors to the cockpit HUD glass and switches to off-boresight HMCS target boxes when looking sideways.
+- **APG-77 FCR B-Scope Radar (`U` / `Backspace`):**
+  - Draggable radar window with `20 / 40 / 80 / 160 NM` range steps, **RWS / TWS / STT** lock modes, target aspect (`HOT / COLD / FLANK`), click-to-lock radar blips, and BRAA readout.
+- **20mm Cannon (`W`), Missiles (`D`), Flares (`MMB`) & 3D Explosions:**
+  - Ballistic 20mm gun tracers, missile smoke trails, depth-tested distance-scaled 3D explosions, and GeoFS-safe keybindings (keeps mouse camera, zoom, rudder `,`/`.`, reset `R`, and control-mode keys free).
+
+---
+
+## 2. New Demo Edition (`GeoFS-MXWL-Military-v10.0.js`) — Every Feature Explained in Detail
+
+The new **`GeoFS-MXWL-Military-v10.0.js`** build adds full DCS-style BVR combat systems, HUD clarity improvements, countermeasures, and real player-vs-player multiplayer synchronization.
+
+### A. True Gun Mode vs. Missile Mode (`Shift + Q`)
+
+Weapon selection and HUD symbology are fully synchronized (just like Master Mode switching in an F-16 or F/A-18):
+
+- **`Q`** keeps its original job: cycling through the missile types currently loaded on your aircraft.
+- **`Shift + Q`** toggles between **Missile Mode** and **Gun Mode**:
+  - **Missile Mode (`MSL`):**
+    - Displays Missile HUD elements: ACM seeker reticle, large ASE steering circle, Target Locator Line, `SHOOT` cue, Dynamic Launch Zone (`Rmax` / `Rtr` / `Rmin`), Time-of-Flight (`TOF`) / Pitbull (`A##`) countdowns, and Sidewinder IR seeker search/lock tone (for IR missiles).
+    - **Hides** the curved EEGS gun funnel lines and moving lead pipper.
+  - **Gun Mode (`GUN`):**
+    - Updates the active HUD mode indicator to **`20MM GUN / EEGS MODE`** and mutes IR missile growl.
+    - **Hides** missile steering circles, ACM/VS seeker bars, and missile DLZ clutter.
+    - Displays the **two curved green EEGS stadiametric gun funnel lines** calibrated to fighter wingspan.
+    - When a target is locked, calculates and renders the **Level V 3D lead-computing gun pipper**, solving ownship velocity carry cancellation, target 3D ECEF velocity lead, and M61A1 20mm (`1,050 m/s`) gravity drop — showing **`IN RNG`** when under **1,150 m**.
+- **20mm M61A1 Vulcan Cannon (`W`) & Gun Kills:**
+  - Fires visible ballistic tracer bursts with synthesized rotary-cannon gunfire audio and barrel spin-down whirr.
+  - Tracks 3D bullet-segment proximity to aircraft: triggers orange impact sparks on the target, flashes **`X HIT X`** on your HUD, sends live `gun_hit` damage to the target player in multiplayer, and triggers an explosion + **`GUN KILL`** after **5 hits**.
+
+### B. Clear-View HUD Overhaul, Themes (`Shift + H`) & Built-in GeoFS HUD Suppression
+
+- **GeoFS Built-in HUD Suppression:** When Master Arm (**`L`**) is turned **ON**, the script automatically locates and hides GeoFS's built-in cockpit/HUD glass text overlays so the two HUDs never double-stack or turn unreadable. Disarming (**`L`**) restores GeoFS's original HUD cleanly.
+- **High-Readability Layout:** Widened pitch ladder / tape spacing to prevent text overlap, clipped HUD pitch ladders cleanly above the heading tape, added dark outlines around every HUD letter/line, and placed a subtle dark backing strip behind the bottom keybind legend.
+- **HUD Day / Hi-Con / Amber Switch (`Shift + H` or `DAY/HIC/AMB` button on FCR):**
+  - **`DAY`**: Standard crisp DCS green phosphor HUD.
+  - **`HI-CON`** (`HIC`): Brighter green + heavy dark outlines and darker boxed backgrounds for high glare, bright clouds, and desert terrain.
+  - **`AMBER`** (`AMB`): Low-glare amber cockpit theme suited for dusk/night flying.
+
+### C. Realistic BVR Missile Kinematics, Lofting & Pitbull (`T -> A`)
+
+Instead of flying in a straight line at constant speed, every missile in `v10.0` runs real-time 3D aerodynamic & guidance physics:
+
+- **Proportional Navigation (PN) Lead-Pursuit:** Missiles compute target line-of-sight rotation rate and steer ahead to intercept moving jets rather than chasing their tail.
+- **Lofted Trajectory:** Long-range BVR missiles (`AIM-120`, `R-77`, `R-27EA`, `R-27R`, `R-33`) automatically pitch upward into thinner air when launched beyond `10 NM` for greater range and terminal speed.
+- **Rocket Burn + Energy Bleed:** Each missile accelerates during its specific motor burn duration, bleeds speed due to atmospheric drag (scaled by altitude) and high-G turns, and can miss or fall out of the sky (`MISSED - TARGET EVADED`, `MISSED - LOCK LOST`, `TRASHED - LOW ENERGY`, `TRASHED - FUEL EXHAUSTED`, `TRASHED - IMPACT TERRAIN`).
+- **Fox 3 Active Pitbull Countdown (`T -> A`):**
+  - After firing a Fox 3 missile (`AIM-120`, `R-77`, `R-27EA`), the HUD counts down **`T##`** while your aircraft's radar provides mid-course guidance.
+  - Once the missile closes within its active seeker distance (~15–15.5 km) or terminal window, its onboard radar turns on (**"Pitbull"**) and the HUD switches to **`PITBULL A##`**, meaning you can break your radar lock ("crank") and defend while the missile finishes tracking independently.
+- **Dynamic Launch Zone (DLZ):**
+  - Right-hand HUD range bar scales **`Rmax`** (maximum aerodynamic launch range), **`Rtr` / `Rne`** (No-Escape Zone), and **`Rmin`** dynamically in real time based on your altitude, Mach speed, and whether the target is **HOT** (flying toward you) or **COLD** (running away).
+
+#### Complete Missile Specification Table (`v10.0`)
+
+| Missile | Fox Class | Seeker | Defeated By | Max Mach | Max G | Max Range | Rtr (No-Escape) | Pitbull | Loft | Off-Boresight |
+| :--- | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`AIM-9`** | **Fox 2** | IR (Heat) | **Flares** (`MMB`) | `2.5 M` | `35 G` | `18.5 km` (`10 NM`) | `6.5 km` | — | No | `40°` |
+| **`R-73`** | **Fox 2** | IR (Heat) | **Flares** (`MMB`) | `2.6 M` | `42 G` | `22.0 km` (`12 NM`) | `8.2 km` | — | No | `55°` |
+| **`R-27T`** | **Fox 2** | IR (Heat) | **Flares** (`MMB`) | `4.0 M` | `28 G` | `36.0 km` (`19 NM`) | `13.5 km` | — | No | `35°` |
+| **`AIM-9C`** | **Fox 1** | SARH (Radar) | **Chaff** (`Shift+C`) | `2.6 M` | `26 G` | `24.0 km` (`13 NM`) | `8.2 km` | — | No | `18°` |
+| **`R-27R`** | **Fox 1** | SARH (Radar) | **Chaff** (`Shift+C`) | `4.2 M` | `28 G` | `42.0 km` (`23 NM`) | `15.5 km` | — | Yes | `18°` |
+| **`R-33`** | **Fox 1** | SARH (Radar) | **Chaff** (`Shift+C`) | `4.5 M` | `20 G` | `50.0 km` (`27 NM`) | `22.0 km` | — | Yes | `14°` |
+| **`AIM-120`** | **Fox 3** | ARH (Active Radar) | **Chaff** (`Shift+C`) | `4.0 M` | `38 G` | `50.0 km` (`27 NM`) | `19.5 km` | `15.0 km` | Yes | `25°` |
+| **`R-77`** | **Fox 3** | ARH (Active Radar) | **Chaff** (`Shift+C`) | `4.0 M` | `40 G` | `48.0 km` (`26 NM`) | `18.5 km` | `15.0 km` | Yes | `28°` |
+| **`R-27EA`** | **Fox 3** | ARH (Active Radar) | **Chaff** (`Shift+C`) | `4.5 M` | `32 G` | `50.0 km` (`27 NM`) | `21.0 km` | `15.5 km` | Yes | `22°` |
+
+### D. ACM Dogfight Sub-Modes (`Shift + E`) & Off-Boresight JHMCS
+
+Press **`Shift + E`** (or click **`BOR` / `VS`** on the FCR header) in Missile Mode to toggle Air Combat Maneuvering acquisition modes:
+
+- **`BORE` (Boresight):** Auto-acquires targets inside a `10°` nose cone straight ahead.
+- **`VS` (Vertical Scan):** Draws a vertical acquisition bar above the nose (`-5°` to `+35°` elevation, `±4.5°` azimuth) so you can auto-lock targets you are pulling lead on during a tight high-G dogfight turn.
+- **Off-Boresight JHMCS Seeker Slaving:** In cockpit view, turning your pilot's camera sideways/up hides the fixed front HUD glass and projects a helmet-mounted cueing reticle onto your view. High-off-boresight IR missiles (`R-73` up to `55°`, `AIM-9` up to `40°`) can slave directly to your look direction for sideways snapshots.
+
+### E. Countermeasures: Flares vs. Chaff (`MMB` & `Shift + C`)
+
+Countermeasures are separated into **two distinct systems** matching real fighter jets:
+
+| Countermeasure | Keybind | Visual Effect | What It Defeats | What It Does NOT Defeat |
+| :--- | :--- | :--- | :--- | :--- |
+| **Flares** | **`MMB`** *(in `F+C` or `FLR` program)* | Bright hot white/orange burning decoys dropped behind your aircraft | **Fox 2** Heat-Seeking IR Missiles (`AIM-9`, `R-73`, `R-27T`) | Fox 1 & Fox 3 Radar Missiles |
+| **Chaff** | **`Shift + C`** directly, or **`MMB`** *(in `F+C` or `CHF` program)* | Pale blue-white metallic radar dipole clouds deployed behind your jet | **Fox 1** SARH (`AIM-9C`, `R-27R`, `R-33`) & **Fox 3** ARH (`AIM-120`, `R-77`, `R-27EA`) Radar Missiles | Fox 2 Heat-Seeking IR Missiles |
+
+- Use the **`F+C` / `FLR` / `CHF`** button on the FCR radar header to choose what **`Middle Mouse Button (MMB)`** releases (`F+C` = both, `FLR` = Flares only, `CHF` = Chaff only). **`Shift + C`** always fires Chaff immediately without pressing `C` alone (keeping GeoFS's `C` camera key free).
+
+### F. 360-Degree Circular Threat Scope (`\`) & Real-Only Fox 1 / Fox 2 / Fox 3 Warnings
+
+- Toggle the bottom-right circular Threat Scope anytime using **`\` (backslash)** (comma `,` and period `.` remain dedicated to GeoFS rudder).
+- Displays a clock-facing (`12 / 3 / 6 / 9`) RWR ring showing surrounding aircraft.
+- **100% Real Threat Detection Only (No Fake Alerts):**
+  - Alerts **never** trigger just because another jet's nose happens to point in your general direction.
+  - Warnings appear **only** when another real multiplayer player running `v10.0` actively radar-locks you or launches a real missile at you:
+    - **`RDR LOCK: <CALLSIGN>`** / **`LOCK!`** — Another player has an active STT radar lock on your jet.
+    - **`FOX 1 INBOUND (<MISSILE>) <NM>NM T-<ETA>S -> POP CHAFF!`** — Real SARH missile inbound; deploy **Chaff (`Shift + C`)**.
+    - **`FOX 2 INBOUND (<MISSILE>) <NM>NM T-<ETA>S -> POP FLARES!`** — Real IR missile inbound; deploy **Flares (`MMB`)**.
+    - **`FOX 3 LAUNCH` / `PITBULL FOX 3 (<MISSILE>) <NM>NM T-<ETA>S -> POP CHAFF!`** — Real active radar missile inbound (and live Pitbull warning); crank/notch and pop **Chaff (`Shift + C`)**.
+  - Incoming enemy missiles appear directly on the circular Threat Scope as pulsing **`F1` / `F2` / `F3`** symbols showing bearing and distance.
+
+### G. Real-Time PvP Multiplayer Combat Sync (Play With Friends!)
+
+Yes — two or more friends flying together in GeoFS with **`GeoFS-MXWL-Military-v10.0.js`** installed can fight each other in real time using the built-in WebSocket combat relay (with automatic HTTP polling fallback):
+
+1. **Synced Radar Locks:** Locking a friend sends live `radar_lock` events so their RWR Threat Scope and HUD immediately flash `LOCK!`.
+2. **Synced 3D Missiles:** Firing a missile streams real-time missile coordinates, missile type (`AIM-9`, `AIM-120`, etc.), Fox class (`FOX 1 / 2 / 3`), and Pitbull state so **both the shooter and the defender** see the 3D missile rocket smoke flying across the sky.
+3. **Real Countermeasure Spoofing:** When the defender pops **Flares** against an incoming **Fox 2** or **Chaff** against a **Fox 1 / Fox 3**, the combat sync reports the decoy to the shooter's guidance loop. If spoofed, the attacker's missile physically breaks track, curves away toward the flare/chaff cloud, detonates harmlessly, and reports `SPOOFED BY FLARES` / `SPOOFED BY CHAFF` (to shooter) and `EVADED` (to defender).
+4. **Synced Gun Hits & Kills:** Scoring `20mm` hits on another player flashes incoming damage on their screen and registers synced `GUN KILL` / `SPLASH ONE` explosions.
+5. **Connection Indicator (`MP WS` / `MP HTTP`):** The center badge of the FCR radar footer displays your live link status and pilot count in the combat room (e.g., `MP WS (2)`).
+6. **Custom Private Friend Rooms:** Edit `combatRoom: 'global'` inside `CONTROLS` (line 68 of `v10.0.js`) to any matching name (for example `'squadron1'`) if you only want combat events between your group of friends.
+
+### H. GeoFS Navigation Map Compatibility Fix & Cockpit Audio
+
+- **GeoFS Navigation Map Fix:** Opening GeoFS's in-game Map / Navigation overlay automatically lowers and hides floating FCR / Threat Scope / Arm overlays temporarily so every map button, zoom control, and route pin stays visible and clickable, then cleanly restores them when you close the map.
+- **Synthesized Cockpit Audio & Voice Alerts:** Web Audio API Sidewinder IR growl/lock squeal, M61A1 cannon + barrel spin-down, ALR-56M RWR lock/missile chirps, countermeasure pop sound, and spoken alerts (*"Pull up"*, *"Over G"*, *"Warning"*, *"Splash one"*). Any channel can be muted inside `CONTROLS`.
+
+---
+
+## Complete Controls Reference
+
+All bindings are chosen to stay clear of GeoFS camera views (`C`, mouse orbit/zoom), engine (`E`), flaps, rudder (`,`, `.`), reset (`R`), and control-mode (`K`, `M`, `J`) shortcuts:
+
+| Key / Mouse | `v9.5-fixed` | `v10.0.js` | Action |
+| :--- | :---: | :---: | :--- |
+| **`L`** | Yes | Yes | Toggle Master Arm & DCS HUD On/Off *(suppresses GeoFS HUD in `v10.0`)* |
+| **`W`** *(hold)* | Yes | Yes | Fire 20mm M61A1 Vulcan Cannon continuously |
+| **`D`** *(press)* | Yes | Yes | Launch selected missile at locked target *(10s cooldown)* |
+| **`Q`** | Yes | Yes | Cycle between loaded missile types |
+| **`Shift + Q`** | — | Yes | Toggle **Gun Mode (`20MM GUN / EEGS`)** vs **Missile Mode (`MSL`)** |
+| **`Shift + E`** | — | Yes | Toggle ACM Dogfight Sub-Mode: **Boresight (`BORE`)** vs **Vertical Scan (`VS`)** |
+| **`Shift + H`** | — | Yes | Cycle HUD Theme: **DAY** / **HI-CON** / **AMBER** |
+| **`Shift + C`** | — | Yes | Deploy **Chaff** radar decoys immediately |
+| **`Middle Mouse (MMB)`** | Yes *(Flares)* | Yes | Deploy active Countermeasure Program (**`F+C`** / **`FLR`** / **`CHF`**) |
+| **`Y`** | Yes | Yes | Unlock current radar/HUD target |
+| **`I`** | Yes | Yes | Open / Close Loadout Manager anytime (ground or mid-flight) |
+| **`U`** | Yes | Yes | Show / Hide FCR Radar window |
+| **`Backspace`** | Yes | Yes | Collapse / Expand FCR Radar screen (`HID` / `SHW`) |
+| **`\`** *(backslash)* | — | Yes | Show / Hide 360-degree Threat Scope |
+
+> **Customize Any Binding:** Edit the `CONTROLS` object near the top of either file (`lines 41–58` in `v9.5-fixed.txt`, or `lines 41–75` in `v10.0.js`). Setting any binding to `null` disables it.
+
+---
+
+## Installation & How to Play With Friends
+
+### Installing in Tampermonkey / Violentmonkey
+
+1. Install **Tampermonkey** or **Violentmonkey** in your browser.
+2. Create a new userscript and paste **one** of the two files:
+   - **Stable Classic:** `GeoFS-MXWL-Military-v9.5-fixed.txt`
+   - **New Demo (Multiplayer + Full DCS):** `GeoFS-MXWL-Military-v10.0.js` (also servable directly from `/GeoFS-MXWL-Military-v10.0.js`).
+3. Save and load **GeoFS 4.0** (`https://www.geo-fs.com/geofs.php` or `https://beta.geo-fs.com/geofs.php`).
+4. Press **`I`** to equip your missiles (or fly clean), **`L`** to arm and turn on the DCS HUD, **`Shift + Q`** to switch between Missile Mode and Gun Mode, and **`\`** to open/hide the Threat Scope.
+
+### Playing Real PvP Multiplayer With Friends (`v10.0.js`)
+
+1. Make sure **both you and your friend(s)** have `GeoFS-MXWL-Military-v10.0.js` enabled in Tampermonkey (not `v9.5`).
+2. Confirm the AI Studio app hosting the combat relay is **Published / Shared** so external browsers can connect to the `combatServerUrls` configured in `CONTROLS` (`wss://.../ws/combat` + `/api/combat/*`).
+3. Spawn in the same GeoFS area / server and check the bottom center of the **FCR** box — it should show **`MP WS (2)`** or **`MP HTTP (2)`** (showing green once connected).
+4. Radar lock your friend (`BORE`, `VS`, or click them on FCR), fire a `FOX 1 / 2 / 3` missile (`D`) or `20mm` guns (`W`), and watch their Threat Scope alert and Flares/Chaff spoofing work in real time!
+
+---
+
+## Credits & License
+
+- **Original Work & 3D Asset Repository (`MXWL-ASSETS`):** Copyright (c) 2026 **mxwl-mesh-glb**
+- **License:** [Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/)
+- See [LICENSE.md](./LICENSE.md) for full legal terms, attribution, and modification history. **Non-commercial use only.**
