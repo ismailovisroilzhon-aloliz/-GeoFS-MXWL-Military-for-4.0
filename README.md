@@ -1,70 +1,35 @@
-# GeoFS-MXWL-Military (v9.6 DCS Combat)
+# License
 
-A DCS-inspired military combat userscript addon for **GeoFS 4.0** featuring a collimated fighter HUD, Gun Mode / Missile Mode weapon selection, EEGS lead-computing gun sight, APG-77 B-Scope radar, 360-degree Threat Scope, 3D wing-pylon missiles, synthesized fighter audio, and depth-tested 3D explosions.
+Copyright (c) 2026 mxwl-mesh-glb
 
-> **Original Author & License Credit:** Based on **GeoFS-MXWL-Military** by **mxwl-mesh-glb**, using 3D missile and hardpoint models hosted at `github.com/mxwl-mesh-glb/MXWL-ASSETS`. Licensed under **CC BY-NC 4.0** (Non-Commercial). See [LICENSE.md](./LICENSE.md) for full attribution, license terms, and list of modifications.
+--- LICENSE TERMS --- This project is licensed under the Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0) License.
 
----
+Under this license, you are free to share and adapt the material for non-commercial purposes, provided you give appropriate credit to the original author, provide a link to the license, and indicate if changes were made.
 
-## Features
+Thank You
 
-- **Clean Default Configuration & Anytime Loadout (`I`):**
-  - Spawns with **0 missiles** equipped (completely clean aircraft).
-  - Press **`I`** on the ground or mid-flight to open the upper-right Loadout Panel, mix up to **3 missile types**, or strip all weapons back to **MISSILE FREE (CLEAN)**.
-- **3D Wing Hardpoints & LOD Missiles:**
-  - Supported airframes with wing/fuselage pylons: **Su-35** (up to 14), **F/A-18** (up to 8), **F-16** (up to 6), and **Rafale** (up to 6).
-  - Supported missiles: `AIM-9`, `AIM-9C`, `AIM-120`, `R-27EA`, `R-27R`, `R-27T`, `R-33`, `R-73`, and `R-77` with automatic 5-stage LOD distance switching.
-- **DCS-Style Collimated HUD & Off-Boresight HMCS (`L`):**
-  - Displays airspeed, altitude, Mach, G-load, Radar Altimeter, VS, heading tape, roll arc, pitch ladder, 0-degree horizon line, and drift-compensated Flight Path Marker.
-  - Anchors to the front HUD glass in cockpit view; turning the pilot's head away automatically hides the front glass and switches to off-boresight JHMCS target diamonds and TD boxes.
-- **Gun Mode vs. Missile Mode (`Shift + Q`):**
-  - **Missile Mode (`MSL`):** Displays scanning ACM seeker circle, large ASE steering circle, Target Locator Line, `SHOOT` cue, Dynamic Launch Zone (`Rmax` / `Rne` / `Rmin` & TTI), and Sidewinder IR seeker growl for heat-seeking missiles.
-  - **Gun Mode (`GUN`):** Hides missile aiming clutter and IR growl, showing **`20MM GUN / EEGS MODE`**, the two curved EEGS gun funnel lines, a Level V **lead-computing pipper** (`IN RNG` under 1,150 m) for locked targets, and compact gun closure/range data.
-- **20mm M61A1 Vulcan Cannon (`W`) & Air-to-Air Hit Detection:**
-  - Continuous rotary-cannon audio with barrel spin-down whirr.
-  - Ballistic tracers with ownship velocity carry, radial gravity drop, spark impacts, HUD `X HIT X` confirmation, and an explosion `GUN KILL` after 5 hits.
-- **APG-77 FCR B-Scope Radar (`U` / `Backspace`):**
-  - Supports **TWS**, **RWS**, and automatic **STT** lock readouts (`20 / 40 / 80 / 160 NM` ranges), BRAA & aspect (`HOT / COLD / FLANK`), click-to-lock blips, and draggable window.
-- **360-Degree Circular Threat Scope (`\`):**
-  - Clock-oriented (`12 / 3 / 6 / 9`) warning scope tracking nearby jets and flashing **`SPIKE`** / **`LOCK!`** with warning chirps when another aircraft points/closes within threat parameters.
-- **Cockpit Audio, Voice Alerts & 3D Explosions:**
-  - Web Audio Sidewinder IR search hum & lock squeal, RWR chirps, countermeasure flares (`MMB`), spoken cockpit alerts (*"Pull up"*, *"Over G"*, *"Warning"*, *"Splash one"*), and 3D depth-tested distance-scaled explosions.
+Visit: https://creativecommons.org/licenses/by-nc/4.0/ for the full legal terms.
 
 ---
 
-## Controls
+## Attribution & Derivative Notice
 
-All weapon and panel bindings avoid GeoFS camera, zoom, flaps, rudder (`,`, `.`), reset (`R`), and control-mode (`K`, `M`, `J`) shortcuts:
+This repository contains an adapted and extended version of **GeoFS-MXWL-Military**, originally created by **mxwl-mesh-glb**, and uses external 3D missile and hardpoint assets (`MXWL-ASSETS`) hosted by the original author.
 
-| Key / Button | Action |
-| :--- | :--- |
-| **`L`** | Toggle Master Arm & DCS HUD On/Off |
-| **`W`** *(hold)* | Fire 20mm Vulcan Cannon continuously |
-| **`D`** *(press)* | Launch selected missile at locked target |
-| **`Q`** | Cycle between loaded missile types |
-| **`Shift + Q`** | Switch between **Gun Mode** and **Missile Mode** |
-| **`Y`** | Unlock current target |
-| **`I`** | Open / Close Loadout Panel (ground or mid-flight) |
-| **`U`** | Show / Hide FCR Radar window |
-| **`Backspace`** | Collapse / Expand FCR Radar screen (`HID` / `SHW`) |
-| **`\`** *(backslash)* | Show / Hide Circular Threat Scope |
-| **`Middle Mouse (MMB)`** | Deploy Countermeasure Flares |
+- **Original Author:** mxwl-mesh-glb
+- **License:** Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)
+- **Full Legal Terms:** https://creativecommons.org/licenses/by-nc/4.0/
+- **No Endorsement / No Warranty:** Adaptations in this repository are independent community modifications and do not imply endorsement by the original author. The material is provided as-is without warranty of any kind.
+- **Non-Commercial Use Only:** You may not use this material or any derivative work for commercial purposes, and you may not apply legal terms or technological measures that restrict others from doing anything the license permits.
 
-> You can customize any key binding or toggle individual audio channels (`enableIrGrowl`, `enableGunAudio`, `enableRwrAudio`, `enableVoiceAlerts`) inside the `CONTROLS` block near the top of `GeoFS-MXWL-Military-v9.6.txt`.
+## Summary of Changes Made to the Original Work
 
----
+In compliance with the **CC BY-NC 4.0** requirement to indicate modifications across both `GeoFS-MXWL-Military-v9.5-fixed.txt` (Stable) and `GeoFS-MXWL-Military-v10.0.js` (Demo Edition):
 
-## Installation
-
-1. Install a userscript manager such as **Tampermonkey** or **Violentmonkey**.
-2. Create a new userscript and paste the contents of `GeoFS-MXWL-Military-v9.6.txt`.
-3. Save and open **GeoFS 4.0** (`https://www.geo-fs.com/geofs.php` or `https://beta.geo-fs.com/geofs.php`).
-4. Press **`I`** to equip your missiles (or leave clean), **`L`** to engage Master Arm, and **`Shift + Q`** to switch between Missile Mode and Gun Mode.
-
----
-
-## Credits & License
-
-- **Original Work & 3D Asset Repository:** Copyright (c) 2026 **mxwl-mesh-glb**
-- **License:** [Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/)
-- See [LICENSE.md](./LICENSE.md) for the complete license terms and change log. This project is strictly **non-commercial**.
+1. **DCS-Style HUD, Built-in HUD Suppression & Contrast Themes (`renderDcsHud`):** Added a collimated HUD featuring pitch ladder, 0-degree horizon line, flight path marker, airspeed/altitude/heading tapes, G-load, Mach, Radar Altimeter, vertical speed, Dynamic Launch Zone (DLZ), `DAY` / `HI-CON` / `AMBER` modes (`Shift + H`), GeoFS HUD overlay suppression while armed, and cockpit-glass projection anchoring with off-boresight JHMCS cueing.
+2. **Weapon Mode Switching (`Shift + Q`):** Added a true Gun Mode (`20MM GUN / EEGS MODE`) vs. Missile Mode selector synchronizing HUD symbology and IR seeker audio while keeping `Q` missile cycling and `W`/`D` firing controls intact.
+3. **EEGS Gun Sight, 20mm Audio & Hit Detection:** Added curved stadiametric EEGS gun funnel lines, a 3D ECEF Level V lead-computing gun pipper, synthesized M61A1 20mm rotary cannon sound, and real 3D tracer segment-to-target hit sparks, HUD hit flashes, and 5-hit gun kills.
+4. **Realistic BVR Missile Kinematics & ACM Sub-Modes (`Shift + E`):** Added 3D Proportional Navigation lead-pursuit, long-range lofting, burn/drag energy bleed, `MISSED` / `TRASHED` outcomes, Dynamic DLZ (`Rmax`/`Rtr`/`Rmin`), Fox 3 Pitbull countdown (`T -> A`), and ACM `BORE` / `VS` Vertical Scan + high-off-boresight JHMCS seeker slaving.
+5. **APG-77 B-Scope Radar, 360-Degree Threat Scope (`\`) & Split Countermeasures (`MMB` / `Shift + C`):** Upgraded the radar to RWS/TWS/STT modes with BRAA/aspect readouts, click-to-lock, `[U]` hide toggle, added a draggable circular Threat Scope (`\` toggle), separated **Flares** (anti-Fox 2) from **Chaff** (anti-Fox 1/3), and fixed GeoFS Navigation Map z-index interference.
+6. **Real-Time PvP Multiplayer Sync & Real-Only Fox Alerts:** Added WebSocket/HTTP combat relay synchronization for real player-vs-player radar locks, live 3D missiles, `FOX 1` / `FOX 2` / `FOX 3` alerts, 20mm gun hits, and real countermeasure spoofing (with synthetic/fake nose-pointing alerts removed).
+7. **Audio, Voice Alerts, Clean Startup Loadout & GeoFS Key Conflict Fixes:** Added Sidewinder IR search/lock growl, Threat Scope chirps, cockpit voice alerts (*"Pull up"*, *"Over G"*, *"Warning"*, *"Splash one"*), missile-free default spawn with `[I]` loadout menu, depth-tested 3D explosions, and GeoFS-safe keybindings.
