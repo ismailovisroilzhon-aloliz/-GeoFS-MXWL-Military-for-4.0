@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GeoFS-MXWL-Military for 4.0
 // @namespace    https://geo-fs.com/
-// @version      0.0.8
+// @version      0.0.5
 // @description  Military addon. for better GeoFS military.....stuff (DCS-style HUD & HMCS)
 // @author       (original source code from mxwl-mesh (MaxwellTheCat, mxwl-mesh-glb(or mxwl-mesh.glb)) modified by Isroil (github: https://github.com/ismailovisroilzhon-aloliz)
 // @match        https://www.geo-fs.com/geofs.php*
