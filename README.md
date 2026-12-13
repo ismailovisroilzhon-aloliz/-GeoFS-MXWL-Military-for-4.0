@@ -12,14 +12,14 @@ This project now provides **two separate userscript files**:
 
 | File | Version | Role | Best For |
 | :--- | :--- | :--- | :--- |
-| **`GeoFS-MXWL-Military-v9.5-fixed.txt`** | `v0.0.5` | **Stable Classic Edition** | Single-file, standalone Tampermonkey script with classic DCS HUD, FCR B-Scope radar, 3D hardpoints, 20mm guns, and missiles. Needs **no external server**. |
-| **`GeoFS-MXWL-Military-v10.0.js`** | `v0.0.11` | **New Demo Edition (Full DCS + PvP Multiplayer)** | Everything in `v9.5` **plus** `Shift+Q` Gun/Missile modes, EEGS gun funnel/pipper, BVR missile physics (PN + loft + energy bleed), Dynamic DLZ, Fox-3 Pitbull countdown, HUD contrast themes + GeoFS HUD suppression, ACM `BORE`/`VS`/JHMCS modes, Chaff vs. Flares split, `\` Threat Scope, and **real-time multiplayer PvP combat sync** (real Fox 1/2/3 alerts & real countermeasure missile spoofing). |
+| **`GeoFS-MXWL-Military for 4.0-0.0.5.js`** | `v0.0.5` | **Stable Classic Edition** | Single-file, standalone Tampermonkey script with classic DCS HUD, FCR B-Scope radar, 3D hardpoints, 20mm guns, and missiles. Needs **no external server**. |
+| **`GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`** | `v0.0.11` | **New Demo Edition (Full DCS + PvP Multiplayer)** | Everything in `v9.5` **plus** `Shift+Q` Gun/Missile modes, EEGS gun funnel/pipper, BVR missile physics (PN + loft + energy bleed), Dynamic DLZ, Fox-3 Pitbull countdown, HUD contrast themes + GeoFS HUD suppression, ACM `BORE`/`VS`/JHMCS modes, Chaff vs. Flares split, `\` Threat Scope, and **real-time multiplayer PvP combat sync** (real Fox 1/2/3 alerts & real countermeasure missile spoofing). |
 
 > **Important:** Install only **one** of the two scripts active at a time in Tampermonkey/Violentmonkey so they do not duplicate HUD layers or key listeners.
 
 ---
 
-## 1. Stable Classic Edition (`GeoFS-MXWL-Military-v9.5-fixed.txt`)
+## 1. Stable Classic Edition (`GeoFS-MXWL-Military for 4.0-0.0.5.js`)
 
 A lightweight, proven standalone build containing all core systems:
 
@@ -39,9 +39,9 @@ A lightweight, proven standalone build containing all core systems:
 
 ---
 
-## 2. New Demo Edition (`GeoFS-MXWL-Military-v10.0.js`) — Every Feature Explained in Detail
+## 2. New Demo Edition (`GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`) — Every Feature Explained in Detail
 
-The new **`GeoFS-MXWL-Military-v10.0.js`** build adds full DCS-style BVR combat systems, HUD clarity improvements, countermeasures, and real player-vs-player multiplayer synchronization.
+The new **`GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`** build adds full DCS-style BVR combat systems, HUD clarity improvements, countermeasures, and real player-vs-player multiplayer synchronization.
 
 ### A. True Gun Mode vs. Missile Mode (`Shift + Q`)
 
@@ -131,7 +131,7 @@ Countermeasures are separated into **two distinct systems** matching real fighte
 
 ### G. Real-Time PvP Multiplayer Combat Sync (Play With Friends!)
 
-Yes — two or more friends flying together in GeoFS with **`GeoFS-MXWL-Military-v10.0.js`** installed can fight each other in real time using the built-in WebSocket combat relay (with automatic HTTP polling fallback):
+Yes — two or more friends flying together in GeoFS with **`GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`** installed can fight each other in real time using the built-in WebSocket combat relay (with automatic HTTP polling fallback):
 
 1. **Synced Radar Locks:** Locking a friend sends live `radar_lock` events so their RWR Threat Scope and HUD immediately flash `LOCK!`.
 2. **Synced 3D Missiles:** Firing a missile streams real-time missile coordinates, missile type (`AIM-9`, `AIM-120`, etc.), Fox class (`FOX 1 / 2 / 3`), and Pitbull state so **both the shooter and the defender** see the 3D missile rocket smoke flying across the sky.
@@ -178,14 +178,14 @@ All bindings are chosen to stay clear of GeoFS camera views (`C`, mouse orbit/zo
 
 1. Install **Tampermonkey** or **Violentmonkey** in your browser.
 2. Create a new userscript and paste **one** of the two files:
-   - **Stable Classic:** `GeoFS-MXWL-Military-v9.5-fixed.txt`
-   - **New Demo (Multiplayer + Full DCS):** `GeoFS-MXWL-Military-v10.0.js` (also servable directly from `/GeoFS-MXWL-Military-v10.0.js`).
+   - **Stable Classic:** `GeoFS-MXWL-Military for 4.0-0.0.5.js`
+   - **New Demo (Multiplayer + Full DCS):** `GeoFS-MXWL-Military BETA for 4.0-0.0.11.js` (also servable directly from `/GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`).
 3. Save and load **GeoFS 4.0** (`https://www.geo-fs.com/geofs.php` or `https://beta.geo-fs.com/geofs.php`).
 4. Press **`I`** to equip your missiles (or fly clean), **`L`** to arm and turn on the DCS HUD, **`Shift + Q`** to switch between Missile Mode and Gun Mode, and **`\`** to open/hide the Threat Scope.
 
 ### Playing Real PvP Multiplayer With Friends (`v10.0.js`)
 
-1. Make sure **both you and your friend(s)** have `GeoFS-MXWL-Military-v10.0.js` enabled in Tampermonkey (not `v9.5`).
+1. Make sure **both you and your friend(s)** have `GeoFS-MXWL-Military BETA for 4.0-0.0.11.js` enabled in Tampermonkey (not `v9.5`).
 2. Confirm the AI Studio app hosting the combat relay is **Published / Shared** so external browsers can connect to the `combatServerUrls` configured in `CONTROLS` (`wss://.../ws/combat` + `/api/combat/*`).
 3. Spawn in the same GeoFS area / server and check the bottom center of the **FCR** box — it should show **`MP WS (2)`** or **`MP HTTP (2)`** (showing green once connected).
 4. Radar lock your friend (`BORE`, `VS`, or click them on FCR), fire a `FOX 1 / 2 / 3` missile (`D`) or `20mm` guns (`W`), and watch their Threat Scope alert and Flares/Chaff spoofing work in real time!
