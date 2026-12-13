@@ -3,7 +3,7 @@
 // @namespace    https://geo-fs.com/
 // @version      0.0.11
 // @description  Military addon for GeoFS with DCS HUD/BVR physics and real PvP multiplayer missile, RWR, and flare/chaff sync
-// @author       mxwl-mesh (MaxwellTheCat, mxwl-mesh-glb(or mxwl-mesh.glb)
+// @author       (original source code from mxwl-mesh (MaxwellTheCat, mxwl-mesh-glb(or mxwl-mesh.glb)) modified by Isroil (github: https://github.com/ismailovisroilzhon-aloliz)
 // @match        https://www.geo-fs.com/geofs.php*
 // @match        https://beta.geo-fs.com/geofs.php*
 // @run-at       document-idle
