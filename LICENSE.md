@@ -24,7 +24,7 @@ This repository contains an adapted and extended version of **GeoFS-MXWL-Militar
 
 ## Summary of Changes Made to the Original Work
 
-In compliance with the **CC BY-NC 4.0** requirement to indicate modifications across both `GeoFS-MXWL-Military-v9.5-fixed.txt` (Stable) and `GeoFS-MXWL-Military-v10.0.js` (Demo Edition):
+In compliance with the **CC BY-NC 4.0** requirement to indicate modifications across both `GeoFS-MXWL-Military for 4.0-0.0.5.js` (`v9.5` Stable) and `GeoFS-MXWL-Military BETA for 4.0-0.0.11.js` (`v10.0` Demo Edition, plus optional `relay-server/`):
 
 1. **DCS-Style HUD, Built-in HUD Suppression & Contrast Themes (`renderDcsHud`):** Added a collimated HUD featuring pitch ladder, 0-degree horizon line, flight path marker, airspeed/altitude/heading tapes, G-load, Mach, Radar Altimeter, vertical speed, Dynamic Launch Zone (DLZ), `DAY` / `HI-CON` / `AMBER` modes (`Shift + H`), GeoFS HUD overlay suppression while armed, and cockpit-glass projection anchoring with off-boresight JHMCS cueing.
 2. **Weapon Mode Switching (`Shift + Q`):** Added a true Gun Mode (`20MM GUN / EEGS MODE`) vs. Missile Mode selector synchronizing HUD symbology and IR seeker audio while keeping `Q` missile cycling and `W`/`D` firing controls intact.
