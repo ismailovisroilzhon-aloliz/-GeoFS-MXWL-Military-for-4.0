@@ -186,8 +186,8 @@ All bindings stay clear of GeoFS camera views (`C`, mouse orbit/zoom), engine (`
 
 ### Connecting to Your Render.com Combat Relay (`relay-server/`)
 
-1. The **`relay-server/`** folder (`server.js`, `package.json`, `Dockerfile`, `.dockerignore`) runs on **Render.com**'s free Node.js tier (no credit card or paid API keys needed; see [`relay-server/README.md`](./relay-server/README.md)).
-2. Copy your live Render service URL (for example `https://your-service.onrender.com`) and paste it at the top of `combatServerUrls` inside `CONTROLS` in `GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`.
+1. The **`relay-server/`** folder (`server.js`, `package.json`, `Dockerfile`, `.dockerignore`) runs on **Render.com**'s free Node.js tier (`https://geofs-mxwl-military-for-4-0.onrender.com` â€” no credit card or paid API keys needed; see [`relay-server/README.md`](./relay-server/README.md)).
+2. This URL is already pre-configured inside `combatServerUrls` in `GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`.
 3. When the first pilot connects after 15 minutes of inactivity, Render's free tier may take ~30â€“50 seconds to wake upâ€”once awake, the bottom of your FCR radar box turns green with **`MP WS (N)`** or **`MP HTTP (N)`**!
 
 ---
