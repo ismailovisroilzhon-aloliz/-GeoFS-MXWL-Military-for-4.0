@@ -60,8 +60,9 @@
       requireArmForGuns: true,         // Set false to fire guns even when Master Arm is off
       dragThresholdPx:   6,            // Max cursor move (px) if mouse firing is enabled
 
-      // Real-Time PvP Combat Sync Relay (friends running this script see locks, Fox 1/2/3 & spoofing)
+      // Real-Time PvP Combat Sync Relay (deploy /relay-server to Google Cloud Run and paste your .run.app URL first below)
       combatServerUrls: [
+        // 'https://YOUR-CLOUD-RUN-SERVICE-URL.a.run.app',
         'https://ais-pre-eodxlixadvxufpne6nwdfx-489974654388.asia-east1.run.app',
         'https://ais-dev-eodxlixadvxufpne6nwdfx-489974654388.asia-east1.run.app',
       ],
