@@ -1,0 +1,17 @@
+{
+  "name": "geofs-mxwl-combat-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lightweight standalone WebSocket and HTTP multiplayer combat relay for GeoFS-MXWL-Military BETA (0.0.11)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
