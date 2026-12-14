@@ -17,21 +17,18 @@ A tiny, zero-API-key Node.js (`express` + `ws`) multiplayer relay that forwards 
    - **Build Command:** `npm install`
    - **Start Command:** `npm start`
    - **Instance Type:** `Free` (`$0/month`)
-4. Click **Deploy Web Service**. Once live, Render gives you a permanent HTTPS/WSS URL such as:
-   ```text
-   https://your-service-name.onrender.com
-   ```
+4. Click **Deploy Web Service**. Once live, Render gives you a permanent HTTPS/WSS URL (such as `https://geofs-mxwl-military-for-4-0.onrender.com`).
 5. **Health Check Path (Optional):** `/api/health`
 
 *(Note: Render's free instance automatically sleeps after 15 minutes of zero players and takes ~30â€“50 seconds to wake up when the first player loads GeoFS. Once awake, WebSocket combat sync runs continuously in real time while players are flying.)*
 
 ### Connect Your Userscript to Render
 
-Open **`GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`**, find `combatServerUrls` inside `CONTROLS`, and add your Render URL at the top:
+Open **`GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`**, find `combatServerUrls` inside `CONTROLS`, and add your Render URL:
 
 ```js
 combatServerUrls: [
-  'https://your-service-name.onrender.com',
+  'https://geofs-mxwl-military-for-4-0.onrender.com',
 ],
 ```
 
