@@ -1,43 +1,45 @@
-# GeoFS-MXWL Combat Relay Server (Google Cloud Run)
+# GeoFS-MXWL Combat Relay Server (Render.com & Cloud Run)
 
 A tiny, zero-API-key Node.js (`express` + `ws`) multiplayer relay that forwards real-time PvP combat events (`radar_lock`, `missile_launch`, `missile_update`, `missile_result`, `cms_deploy`, `gun_hit`) between GeoFS players running **`GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`**.
 
-- **Zero Paid APIs / Zero Database:** Runs completely in memory. No Gemini key or database is needed.
+- **Zero Paid APIs / Zero Database:** Runs completely in memory. No Gemini key, database, or billing card is required.
 - **Included Files:** `server.js`, `package.json`, `Dockerfile`, `.dockerignore`.
 
 ---
 
-## Deploying to Google Cloud Run (From Your GitHub Repo)
+## Deploying to Render.com (Free Tier â€” No Credit Card Needed)
 
-1. Copy this `relay-server/` folder into your GitHub repository.
-2. Open **[Google Cloud Run Console](https://console.cloud.google.com/run)** and click **Connect Repo / Deploy Service**.
-3. Choose **Continuously deploy from a repository (Source or GitHub)**:
-   - Connect your GitHub repository (`GeoFS-MXWL-Military-for-4.0`).
-   - In **Build Configuration**, set **Build Context Directory** to `/relay-server` (and pick **Dockerfile** or **Node.js**).
-4. Set **Authentication** to **Allow public access (Allow unauthenticated invocations)** so Tampermonkey browsers on `geo-fs.com` can connect without Google login.
-5. Click **Create / Deploy**. Cloud Run will give you a permanent URL like:
+1. Push this `relay-server/` folder into your GitHub repository.
+2. Sign in to **[Render.com](https://render.com)** with GitHub, click **New +** -> **Web Service**, and select your repository.
+3. Configure the build settings:
+   - **Root Directory:** `relay-server`
+   - **Runtime:** `Node`
+   - **Build Command:** `npm install`
+   - **Start Command:** `npm start`
+   - **Instance Type:** `Free` (`$0/month`)
+4. Click **Deploy Web Service**. Once live, Render gives you a permanent HTTPS/WSS URL such as:
    ```text
-   https://geofs-combat-relay-xxxxxxxxxx-xx.a.run.app
+   https://your-service-name.onrender.com
    ```
-6. **Enable WebSockets (Recommended Settings in Cloud Run):**
-   - Request timeout: `3600` seconds (keeps WebSocket connections open cleanly during long flights).
-   - Session affinity: Optional (keep `max instances = 1` on free tier so all players share the same in-memory rooms!).
+5. **Health Check Path (Optional):** `/api/health`
 
-### Connect Your Script to Cloud Run
+*(Note: Render's free instance automatically sleeps after 15 minutes of zero players and takes ~30â€“50 seconds to wake up when the first player loads GeoFS. Once awake, WebSocket combat sync runs continuously in real time while players are flying.)*
 
-Open **`GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`**, find `combatServerUrls` inside `CONTROLS`, and put your new Cloud Run URL at the top:
+### Connect Your Userscript to Render
+
+Open **`GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`**, find `combatServerUrls` inside `CONTROLS`, and add your Render URL at the top:
 
 ```js
 combatServerUrls: [
-  'https://YOUR-CLOUD-RUN-URL.a.run.app',
+  'https://your-service-name.onrender.com',
 ],
 ```
 
-*(Note: Keep **Maximum instances = 1** in Cloud Run so everyone connects to the same in-memory room, and **Minimum instances = 0** to stay within Cloud Run's free tier.)*
+---
 
-### Optional: Deploy Using CLI Instead
+## Alternative: Google Cloud Run (Optional)
 
-If you prefer the Google Cloud CLI from inside the `relay-server/` folder:
+If you ever migrate this folder to Google Cloud Run (requires a GCP Billing Account for Cloud Run's free tier):
 
 ```bash
 gcloud run deploy geofs-combat-relay \
