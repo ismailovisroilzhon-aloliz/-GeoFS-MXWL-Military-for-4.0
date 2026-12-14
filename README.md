@@ -14,7 +14,7 @@ This repository provides **two separate userscript files** plus an optional **st
 | :--- | :--- | :--- | :--- |
 | **`GeoFS-MXWL-Military for 4.0-0.0.5.js`** | `0.0.5` | **Stable Classic Edition** | Single-file, standalone Tampermonkey script with classic DCS HUD, FCR B-Scope radar, 3D hardpoints, 20mm guns, and missiles. Needs **no external server**. |
 | **`GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`** | `0.0.11` | **New Demo / BETA Edition (Full DCS + PvP Multiplayer)** | Everything in `0.0.5` **plus** `Shift+Q` Gun/Missile modes, EEGS gun funnel/pipper, BVR missile physics (PN + loft + energy bleed), Dynamic DLZ, Fox-3 Pitbull countdown, HUD contrast themes + GeoFS HUD suppression, ACM `BORE`/`VS`/JHMCS modes, Chaff vs. Flares split, `\` Threat Scope, GeoFS Nav Map fix, and **real-time multiplayer PvP combat sync** (real Fox 1/2/3 alerts & real countermeasure spoofing). |
-| **`relay-server/`** | `1.0.0` | **Google Cloud Run Combat Relay** | Lightweight, zero-API-key Node.js (`express` + `ws`) server deployed to Google Cloud Run so `BETA 0.0.11` players can sync radar locks, Fox 1/2/3 launches, gun hits, and flare/chaff spoofing across the internet. |
+| **`relay-server/`** | `1.0.0` | **Multiplayer Combat Relay (Render.com)** | Lightweight, zero-API-key Node.js (`express` + `ws`) server deployed on **Render.com** so `BETA 0.0.11` players can sync radar locks, Fox 1/2/3 launches, gun hits, and flare/chaff spoofing across the internet. |
 
 > **Important:** Enable only **one** userscript (`0.0.5` **or** `BETA 0.0.11`) in Tampermonkey/Violentmonkey at a time so they do not duplicate HUD overlays or key listeners.
 
@@ -132,7 +132,7 @@ Countermeasures are separated into **two distinct systems** matching real fighte
 
 ### G. Real-Time PvP Multiplayer Combat Sync (Play With Friends!)
 
-Two or more friends flying together in GeoFS with **`GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`** installed can fight each other in real time via the standalone `relay-server` hosted on Google Cloud Run:
+Two or more friends flying together in GeoFS with **`GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`** installed can fight each other in real time via the standalone `relay-server` hosted on **Render.com**:
 
 1. **Synced Radar Locks:** Locking a friend sends live `radar_lock` events so their RWR Threat Scope and HUD immediately flash `LOCK!`.
 2. **Synced 3D Missiles:** Firing a missile streams real-time missile coordinates, missile type (`AIM-9`, `AIM-120`, etc.), Fox class (`FOX 1 / 2 / 3`), and Pitbull state so **both the shooter and the defender** see the 3D missile rocket smoke flying across the sky.
@@ -173,7 +173,7 @@ All bindings stay clear of GeoFS camera views (`C`, mouse orbit/zoom), engine (`
 
 ---
 
-## Installation & Google Cloud Run Setup
+## Installation & Relay Server Setup (Render.com)
 
 ### Installing in Tampermonkey / Violentmonkey
 
@@ -184,12 +184,11 @@ All bindings stay clear of GeoFS camera views (`C`, mouse orbit/zoom), engine (`
 3. Save and open **GeoFS 4.0** (`https://www.geo-fs.com/geofs.php` or `https://beta.geo-fs.com/geofs.php`).
 4. Press **`I`** to equip your missiles (or fly clean), **`L`** to arm and turn on the DCS HUD, **`Shift + Q`** to switch between Missile Mode and Gun Mode, and **`\`** to open/hide the Threat Scope.
 
-### Hosting the Multiplayer Relay on Google Cloud Run (`relay-server/`)
+### Connecting to Your Render.com Combat Relay (`relay-server/`)
 
-1. Put the **`relay-server/`** folder (`server.js`, `package.json`, `Dockerfile`, `.dockerignore`) in your GitHub repository and deploy it to **Google Cloud Run** (see [`relay-server/README.md`](./relay-server/README.md)).
-2. Keep **Allow public access** enabled and **Maximum instances = 1** so all players share the same in-memory combat rooms within the free tier.
-3. Paste your Cloud Run service URL into `combatServerUrls` inside `CONTROLS` in `GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`.
-4. Confirm both you and your friend(s) see **`MP WS (N)`** or **`MP HTTP (N)`** at the bottom of the FCR radar box!
+1. The **`relay-server/`** folder (`server.js`, `package.json`, `Dockerfile`, `.dockerignore`) runs on **Render.com**'s free Node.js tier (no credit card or paid API keys needed; see [`relay-server/README.md`](./relay-server/README.md)).
+2. Copy your live Render service URL (for example `https://your-service.onrender.com`) and paste it at the top of `combatServerUrls` inside `CONTROLS` in `GeoFS-MXWL-Military BETA for 4.0-0.0.11.js`.
+3. When the first pilot connects after 15 minutes of inactivity, Render's free tier may take ~30â€“50 seconds to wake upâ€”once awake, the bottom of your FCR radar box turns green with **`MP WS (N)`** or **`MP HTTP (N)`**!
 
 ---
 
