@@ -46,7 +46,8 @@
       deployFlaresKey:   null,         // Disabled by default (flares/CMS stay on MMB; Shift+C drops Chaff)
       deployChaffKey:    'c',          // Shift+C only: Deploy Chaff radar decoys (C alone stays camera)
       hudThemeKey:       'h',          // Shift+H only: Cycle HUD DAY / HI-CON / AMBER (H alone stays free)
-      acmModeKey:        'e',          // Shift+E only: Toggle ACM BORE / VS Vertical Scan (E alone stays engine)
+      hudBrightnessKey:  'b',          // Shift+B only: Adjust HUD brightness (B alone stays brakes)
+      acmModeKey:        'e',          // Shift+E only: Toggle BORE/VS (MSL) or STD/DGFT (Gun) (E alone stays engine)
       unlockKey:         'y',          // Unlock current target (when Armed)
       loadoutToggleKey:  'i',          // Open/Close Loadout Panel anytime (ground or mid-flight)
       radarHideAllKey:   'u',          // Completely Hide/Show entire Radar box
@@ -58,6 +59,7 @@
       deployFlaresMouse: 1,            // Middle Mouse Click (1) - Deploy active Countermeasures (F+C/FLR/CHF)
 
       requireArmForGuns: true,         // Set false to fire guns even when Master Arm is off
+      unlimitedGunAmmo:  false,        // Set true for unlimited 20mm rounds (default: 510 rounds, auto-rearms on ground)
       dragThresholdPx:   6,            // Max cursor move (px) if mouse firing is enabled
 
       // Real-Time PvP Combat Sync Relay (your live Render.com server URL)
@@ -198,10 +200,20 @@
     const RADAR_GIMBAL_DEG = 65; // Max off-nose gimbal angle before HUD auto-lock drops
 
     // -- State -------------------------------------------------------------
+    const WEAPON_MODES    = ['missile', 'gun', 'dogfight']; // Mode 1: MSL | Mode 2: STD GUN | Mode 3: DGFT V-GUN
+    const HUD_BRIGHTNESS_STEPS = [0.45, 0.65, 0.85, 1.0, 1.15];
+    const GUN_MAX_AMMO    = 510;       // M61A1 20mm Vulcan drum capacity
+    const GUN_ROUNDS_PER_SEC = 30;     // Realistic visual burst consumption rate
+
     let armed             = false;
-    let weaponMode        = 'missile'; // 'missile' | 'gun' (toggled via Shift+Q)
+    let weaponMode        = 'missile'; // 'missile' | 'gun' | 'dogfight' (cycled via Shift+Q)
     let hudThemeIdx       = 0;         // 0: DAY, 1: HI-CON, 2: AMBER (toggled via Shift+H / FCR)
+    let hudBrightnessIdx  = 3;         // 0..4 -> 45%..115% (default 100%, toggled via Shift+B / FCR)
+    let hudBrightness     = HUD_BRIGHTNESS_STEPS[hudBrightnessIdx];
     let acmMode           = 'BORE';    // 'BORE' (10 deg cone) | 'VS' (Vertical Scan dogfight bar)
+    let gunAmmoRemaining  = GUN_MAX_AMMO;
+    let gunAmmoFloat      = GUN_MAX_AMMO;
+    let lowAmmoNotified   = false;
     const CMS_MODES       = ['F+C', 'FLR', 'CHF'];
     let cmsModeIdx        = 0;         // 0: Flares+Chaff, 1: Flares only, 2: Chaff only
     let lastFlareSpoofTs  = 0;
@@ -779,14 +791,30 @@
       if (armed && typeof renderDcsHud === 'function') renderDcsHud(performance.now());
     }
 
+    function isAnyGunMode(mode = weaponMode) {
+      return mode === 'gun' || mode === 'dogfight';
+    }
+
+    function rearmGunAmmo(silent = false) {
+      gunAmmoRemaining = GUN_MAX_AMMO;
+      gunAmmoFloat = GUN_MAX_AMMO;
+      lowAmmoNotified = false;
+      if (!silent) showNotif(`20MM REARMED: ${GUN_MAX_AMMO} RDS`, '#83FF91');
+      if (armed && typeof renderDcsHud === 'function') renderDcsHud(performance.now());
+    }
+
     function toggleWeaponMode() {
-      weaponMode = weaponMode === 'gun' ? 'missile' : 'gun';
+      const idx = WEAPON_MODES.indexOf(weaponMode);
+      weaponMode = WEAPON_MODES[(idx + 1) % WEAPON_MODES.length];
       activeMissile = getNextMissile();
       if (typeof updateIrGrowl === 'function') updateIrGrowl();
-      const modeMsg = weaponMode === 'gun'
-        ? 'MODE: 20MM GUN (EEGS)'
-        : `MODE: MISSILE (${activeMissile ? activeMissile.name : 'NONE'})`;
-      showNotif(modeMsg, '#6bff85', 'weapon_mode');
+      if (typeof syncFcrModeButtons === 'function') syncFcrModeButtons();
+      const modeMsg = weaponMode === 'dogfight'
+        ? `MODE 3: DOGFIGHT V-GUN (${CONTROLS.unlimitedGunAmmo ? 'INF' : gunAmmoRemaining} RDS)`
+        : weaponMode === 'gun'
+          ? `MODE 2: STANDARD 20MM GUN (${CONTROLS.unlimitedGunAmmo ? 'INF' : gunAmmoRemaining} RDS)`
+          : `MODE 1: MISSILE (${activeMissile ? activeMissile.name : 'NONE'})`;
+      showNotif(modeMsg, '#83FF91');
       if (armed && typeof renderDcsHud === 'function') renderDcsHud(performance.now());
     }
 
@@ -794,17 +822,33 @@
       hudThemeIdx = (hudThemeIdx + 1) % 3;
       const names = ['DAY', 'HI-CON', 'AMBER'];
       if (typeof syncFcrModeButtons === 'function') syncFcrModeButtons();
-      showNotif(`HUD MODE: ${names[hudThemeIdx]}`, hudThemeIdx === 2 ? '#ffb84d' : '#6bff85');
+      showNotif(`HUD MODE: ${names[hudThemeIdx]}`, hudThemeIdx === 2 ? '#ffb84d' : '#83FF91');
+      if (armed && typeof renderDcsHud === 'function') renderDcsHud(performance.now());
+    }
+
+    function cycleHudBrightness() {
+      hudBrightnessIdx = (hudBrightnessIdx + 1) % HUD_BRIGHTNESS_STEPS.length;
+      hudBrightness = HUD_BRIGHTNESS_STEPS[hudBrightnessIdx];
+      if (typeof syncFcrModeButtons === 'function') syncFcrModeButtons();
+      showNotif(`HUD BRIGHTNESS: ${Math.round(hudBrightness * 100)}%`, '#83FF91');
       if (armed && typeof renderDcsHud === 'function') renderDcsHud(performance.now());
     }
 
     function toggleAcmMode() {
-      acmMode = acmMode === 'BORE' ? 'VS' : 'BORE';
+      if (isAnyGunMode()) {
+        weaponMode = weaponMode === 'dogfight' ? 'gun' : 'dogfight';
+        showNotif(
+          weaponMode === 'dogfight' ? 'MODE 3: DOGFIGHT V-GUN (TRI-FUNNEL)' : 'MODE 2: STANDARD 20MM GUN',
+          '#83FF91'
+        );
+      } else {
+        acmMode = acmMode === 'BORE' ? 'VS' : 'BORE';
+        showNotif(
+          acmMode === 'VS' ? 'ACM: VERTICAL SCAN (VS)' : 'ACM: BORESIGHT (BORE)',
+          '#83FF91'
+        );
+      }
       if (typeof syncFcrModeButtons === 'function') syncFcrModeButtons();
-      showNotif(
-        acmMode === 'VS' ? 'ACM: VERTICAL SCAN (VS)' : 'ACM: BORESIGHT (BORE)',
-        '#6bff85'
-      );
       if (armed && typeof renderDcsHud === 'function') renderDcsHud(performance.now());
     }
 
@@ -1560,7 +1604,7 @@
           const pUp  = (dx * basis.uE.x + dy * basis.uE.y + dz * basis.uE.z) / mag;
           const ang = (Math.acos(Math.max(-1, Math.min(1, pFwd))) * 180) / Math.PI;
 
-          if (acmMode === 'VS' && distM <= 24000) {
+          if ((acmMode === 'VS' || weaponMode === 'dogfight') && distM <= 24000) {
             const azDeg = (Math.atan2(pRgt, Math.max(pFwd, 0.01)) * 180) / Math.PI;
             const elDeg = (Math.atan2(pUp, Math.max(pFwd, 0.01)) * 180) / Math.PI;
             if (pFwd > 0.25 && Math.abs(azDeg) <= 8.5 && elDeg >= -4 && elDeg <= 38) {
@@ -2100,30 +2144,69 @@
     }
 
     // -- Suppress GeoFS Built-in Fighter HUD while Addon Master Arm is ON ---
+    const GEOFS_HUD_CSS_ID = 'mxwl-suppress-geofs-hud-css';
+
+    function ensureGeofsHudSuppressCss(hide) {
+      try {
+        const existing = document.getElementById(GEOFS_HUD_CSS_ID);
+        if (!hide) {
+          if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+          return;
+        }
+        if (existing) return;
+        const style = document.createElement('style');
+        style.id = GEOFS_HUD_CSS_ID;
+        style.textContent =
+          '.geofs-hud, .geofs-hud-canvas, .geofs-hud-container, .geofs-instrument-hud, .geofs-cockpit-hud, ' +
+          '[class*="geofs-hud"]:not(#mxwl-dcs-hud-canvas), [id*="geofs-hud"]:not(#mxwl-dcs-hud-canvas), ' +
+          '.geofs-instruments [class*="hud"]:not(#mxwl-dcs-hud-canvas), .geofs-instruments [id*="hud"]:not(#mxwl-dcs-hud-canvas), ' +
+          '.geofs-overlay [class*="hud"]:not(#mxwl-dcs-hud-canvas), .geofs-overlay [id*="hud"]:not(#mxwl-dcs-hud-canvas), ' +
+          'canvas[class*="hud"]:not(#mxwl-dcs-hud-canvas), canvas[id*="hud"]:not(#mxwl-dcs-hud-canvas) { ' +
+          'visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }';
+        (document.head || document.documentElement).appendChild(style);
+      } catch (e) {}
+    }
+
     function isHudMatchText(val) {
       return typeof val === 'string' && val.toLowerCase().includes('hud');
+    }
+
+    function isAddonUiNode(el) {
+      if (!el) return false;
+      if (el === dcsHudCanvas || el.id === 'mxwl-dcs-hud-canvas') return true;
+      if (typeof radarContainer !== 'undefined' && radarContainer && radarContainer.contains(el)) return true;
+      if (typeof rwrContainer !== 'undefined' && rwrContainer && rwrContainer.contains(el)) return true;
+      if (typeof armPanel !== 'undefined' && armPanel && armPanel.contains(el)) return true;
+      return false;
     }
 
     function isHudInstrumentObj(key, inst) {
       if (!inst || typeof inst !== 'object') return false;
       if (isHudMatchText(key) || isHudMatchText(inst.id) || isHudMatchText(inst.name) ||
-          isHudMatchText(inst.type) || isHudMatchText(inst.partName) || isHudMatchText(inst.className)) {
+          isHudMatchText(inst.type) || isHudMatchText(inst.partName) || isHudMatchText(inst.className) ||
+          isHudMatchText(inst.src) || isHudMatchText(inst.svg)) {
         return true;
       }
       const def = inst.definition;
       if (def && (isHudMatchText(def.name) || isHudMatchText(def.type) || isHudMatchText(def.file) ||
           isHudMatchText(def.url) || isHudMatchText(def.part) || isHudMatchText(def.partName) ||
-          isHudMatchText(def.overlay) || isHudMatchText(def.class))) {
+          isHudMatchText(def.overlay) || isHudMatchText(def.class) ||
+          isHudMatchText(def.src) || isHudMatchText(def.svg) || isHudMatchText(def.image))) {
         return true;
       }
-      if (inst.element && (isHudMatchText(inst.element.id) || isHudMatchText(inst.element.className))) return true;
-      if (inst.container && (isHudMatchText(inst.container.id) || isHudMatchText(inst.container.className))) return true;
-      if (inst.canvas && (isHudMatchText(inst.canvas.id) || isHudMatchText(inst.canvas.className))) return true;
+      if (inst.element && !isAddonUiNode(inst.element)) {
+        if (isHudMatchText(inst.element.id) || isHudMatchText(inst.element.className)) return true;
+        const txt = String(inst.element.textContent || '').toUpperCase();
+        if (txt.includes('SPD') && txt.includes('ALT') && txt.includes('HDG')) return true;
+      }
+      if (inst.container && !isAddonUiNode(inst.container) && (isHudMatchText(inst.container.id) || isHudMatchText(inst.container.className))) return true;
+      if (inst.canvas && !isAddonUiNode(inst.canvas) && (isHudMatchText(inst.canvas.id) || isHudMatchText(inst.canvas.className))) return true;
       if (Array.isArray(inst.overlays)) {
         for (let i = 0; i < inst.overlays.length; i++) {
           const ov = inst.overlays[i];
           if (ov && (isHudMatchText(ov.file) || isHudMatchText(ov.url) || isHudMatchText(ov.name) ||
-              isHudMatchText(ov.id) || isHudMatchText(ov.class) || isHudMatchText(ov.type))) {
+              isHudMatchText(ov.id) || isHudMatchText(ov.class) || isHudMatchText(ov.type) ||
+              isHudMatchText(ov.src) || isHudMatchText(ov.svg) || isHudMatchText(ov.image))) {
             return true;
           }
         }
@@ -2167,7 +2250,7 @@
         }
         ['element', 'container', 'div', 'canvas'].forEach(prop => {
           const el = obj[prop];
-          if (el && el !== dcsHudCanvas && el.id !== 'mxwl-dcs-hud-canvas' && el.style) {
+          if (el && !isAddonUiNode(el) && el.style) {
             if (obj['_mxwlOrigVis_' + prop] === undefined) {
               obj['_mxwlOrigVis_' + prop] = { v: el.style.visibility || '', d: el.style.display || '' };
             }
@@ -2181,7 +2264,7 @@
             if (ov.ctx && ov.canvas) {
               try { ov.ctx.clearRect(0, 0, ov.canvas.width, ov.canvas.height); } catch (e) {}
             }
-            if (ov.element && ov.element.style) {
+            if (ov.element && !isAddonUiNode(ov.element) && ov.element.style) {
               if (ov._mxwlOrigDisp === undefined) ov._mxwlOrigDisp = { v: ov.element.style.visibility || '', d: ov.element.style.display || '' };
               ov.element.style.visibility = 'hidden';
               ov.element.style.display = 'none';
@@ -2227,14 +2310,21 @@
 
     function suppressGeofsBuiltinHud(hide) {
       try {
-        // 1. GeoFS instruments registries (window.instruments & geofs.instruments & aircraft.instruments)
+        ensureGeofsHudSuppressCss(hide);
+
+        const ac = window.geofs && geofs.aircraft && geofs.aircraft.instance;
+
+        // 1. GeoFS instruments registries (window.instruments, geofs.instruments, cockpitSetup & definition instruments)
         const stores = [
           window.instruments && window.instruments.instances,
           window.instruments && window.instruments.list,
           window.instruments && window.instruments.active,
+          window.instruments && window.instruments.cockpit,
           window.geofs && geofs.instruments && geofs.instruments.instances,
           window.geofs && geofs.instruments && geofs.instruments.list,
-          window.geofs && geofs.aircraft && geofs.aircraft.instance && geofs.aircraft.instance.instruments,
+          ac && ac.instruments,
+          ac && ac.cockpitSetup && ac.cockpitSetup.instruments,
+          ac && ac.definition && ac.definition.instruments,
         ];
         stores.forEach(store => {
           if (!store) return;
@@ -2249,11 +2339,11 @@
         });
 
         // 2. Cockpit / aircraft setup parts with HUD canvas/instrument overlays (do NOT hide 3D structural frame)
-        const ac = window.geofs && geofs.aircraft && geofs.aircraft.instance;
         const partLists = [
           ac && ac.cockpitSetup && ac.cockpitSetup.parts,
           ac && ac.setup && ac.setup.parts,
           ac && ac.parts,
+          ac && ac.definition && ac.definition.parts,
         ];
         partLists.forEach(parts => {
           if (!parts) return;
@@ -2263,14 +2353,16 @@
             const pName = String(key + ' ' + (part.name || '') + ' ' + (part.id || '')).toLowerCase();
             if (!pName.includes('hud') && !part.hud) return;
             if (part.instrument) suppressHudTargetObj(part.instrument, hide);
-            if (part.canvas || part.ctx || part.context || part.texture) {
+            if (part.canvas || part.ctx || part.context || part.texture || pName.includes('hudglass') || pName.includes('hud_')) {
               suppressHudTargetObj(part, hide);
             }
           });
         });
 
-        // 3. Direct geofs.hud / instruments.hud references
+        // 3. Direct geofs.hud / ui.hud / fx.hud / instruments.hud references
         if (window.geofs && geofs.hud) suppressHudTargetObj(geofs.hud, hide);
+        if (window.geofs && geofs.fx && geofs.fx.hud) suppressHudTargetObj(geofs.fx.hud, hide);
+        if (window.ui && window.ui.hud) suppressHudTargetObj(window.ui.hud, hide);
         if (window.instruments && window.instruments.hud) suppressHudTargetObj(window.instruments.hud, hide);
 
         // 4. DOM HUD overlays inside GeoFS viewport/instrument layers (strictly preserve addon UI)
@@ -2278,12 +2370,12 @@
           '.geofs-hud, .geofs-hud-canvas, .geofs-hud-container, .geofs-instrument-hud, ' +
           '.geofs-cockpit-hud, [class*="geofs-hud"], [id*="geofs-hud"], ' +
           '.geofs-instruments [class*="hud"], .geofs-instruments [id*="hud"], ' +
+          '.geofs-instruments [data-name*="hud"], .geofs-instruments [data-name*="HUD"], ' +
           '.geofs-overlay[class*="hud"], .geofs-overlay[id*="hud"], ' +
-          'canvas[class*="hud"], canvas[id*="hud"]'
+          'canvas[class*="hud"], canvas[id*="hud"], svg[class*="hud"], svg[id*="hud"]'
         );
         hudEls.forEach(el => {
-          if (!el || el === dcsHudCanvas || el.id === 'mxwl-dcs-hud-canvas') return;
-          if (radarContainer.contains(el) || rwrContainer.contains(el) || armPanel.contains(el)) return;
+          if (!el || isAddonUiNode(el)) return;
           if (hide) {
             if (el.dataset && el.dataset.mxwlOrigVis === undefined) {
               el.dataset.mxwlOrigVis = el.style.visibility || '';
@@ -2316,21 +2408,21 @@
     const HUD_THEMES = [
       {
         name: 'DAY', short: 'DAY',
-        green: '#5cff7a', bright: '#a6ffb5', dim: 'rgba(130, 255, 152, 0.85)',
-        amber: '#ffd24d', shoot: '#9dffaa', danger: '#ff5c5c',
-        shadow: 'rgba(0, 14, 4, 0.85)', strokeAlpha: 0.60, blur: 2, hiCon: false,
+        green: '#58D875', bright: '#83FF91', dim: '#398B51',
+        amber: '#ffd24d', shoot: '#83FF91', danger: '#ff5c5c',
+        shadow: 'rgba(0, 12, 4, 0.78)', strokeAlpha: 0.56, blur: 1.5, hiCon: false,
       },
       {
         name: 'HI-CON', short: 'HIC',
-        green: '#82ff98', bright: '#d4ffe0', dim: 'rgba(180, 255, 195, 0.95)',
+        green: '#83FF91', bright: '#c9ffd2', dim: '#58D875',
         amber: '#ffe066', shoot: '#b8ffc4', danger: '#ff6666',
-        shadow: 'rgba(0, 10, 3, 0.96)', strokeAlpha: 0.90, blur: 3, hiCon: true,
+        shadow: 'rgba(0, 10, 3, 0.94)', strokeAlpha: 0.88, blur: 2.5, hiCon: true,
       },
       {
         name: 'AMBER', short: 'AMB',
-        green: '#ffb84d', bright: '#ffe18f', dim: 'rgba(255, 200, 105, 0.85)',
+        green: '#ffb84d', bright: '#ffe18f', dim: '#b87a28',
         amber: '#ff7744', shoot: '#ffe89e', danger: '#ff5c5c',
-        shadow: 'rgba(18, 8, 0, 0.85)', strokeAlpha: 0.65, blur: 2, hiCon: false,
+        shadow: 'rgba(18, 8, 0, 0.84)', strokeAlpha: 0.65, blur: 1.8, hiCon: false,
       },
     ];
 
@@ -2353,20 +2445,21 @@
       HUD_SHADOW = th.shadow;
       HUD_STROKE_ALPHA = th.strokeAlpha;
       HUD_HICON  = th.hiCon;
-      dcsHudCanvas.style.filter = HUD_HICON
-        ? 'drop-shadow(0 0 1.5px rgba(0, 10, 3, 0.95))'
-        : 'drop-shadow(0 0 0.8px rgba(0, 10, 3, 0.65))';
+      const brt = Number.isFinite(hudBrightness) ? hudBrightness : 1.0;
+      const shadowStr = HUD_HICON ? 'drop-shadow(0 0 1.4px rgba(0, 10, 3, 0.95))' : 'drop-shadow(0 0 0.7px rgba(0, 10, 3, 0.58))';
+      dcsHudCanvas.style.opacity = String(brt < 1 ? Math.max(0.42, brt) : 1.0);
+      dcsHudCanvas.style.filter = `brightness(${brt.toFixed(2)}) ${shadowStr}`;
       return th;
     }
 
-    function drawHudText(text, x, y, align = 'left', size = 12, color = HUD_GREEN, bold = false) {
+    function drawHudText(text, x, y, align = 'left', size = 10.5, color = HUD_GREEN, bold = false) {
       hctx.save();
       hctx.font = `${bold ? '600 ' : '500 '}${size}px "Consolas", "Lucida Console", ui-monospace, monospace`;
       hctx.textAlign = align;
       hctx.textBaseline = 'middle';
       hctx.shadowColor = HUD_SHADOW;
-      hctx.shadowBlur = HUD_HICON ? 3 : 2;
-      hctx.lineWidth = HUD_HICON ? 3.0 : 2.0;
+      hctx.shadowBlur = HUD_HICON ? 2.5 : 1.5;
+      hctx.lineWidth = HUD_HICON ? 2.4 : 1.6;
       hctx.strokeStyle = `rgba(0, 12, 4, ${HUD_STROKE_ALPHA})`;
       hctx.strokeText(text, x, y);
       hctx.fillStyle = color;
@@ -2374,16 +2467,16 @@
       hctx.restore();
     }
 
-    function drawHudBoxedText(text, x, y, boxW, boxH, align = 'center', size = 13, color = HUD_BRIGHT) {
+    function drawHudBoxedText(text, x, y, boxW, boxH, align = 'center', size = 11, color = HUD_BRIGHT) {
       hctx.save();
       const bx = align === 'left' ? x : align === 'right' ? x - boxW : x - boxW / 2;
       const by = y - boxH / 2;
-      hctx.fillStyle = HUD_HICON ? 'rgba(0, 14, 5, 0.62)' : 'rgba(0, 14, 5, 0.34)';
+      hctx.fillStyle = HUD_HICON ? 'rgba(0, 14, 5, 0.45)' : 'rgba(0, 14, 5, 0.14)';
       hctx.fillRect(bx, by, boxW, boxH);
       hctx.strokeStyle = color;
-      hctx.lineWidth = 1.5;
+      hctx.lineWidth = 1.25;
       hctx.shadowColor = HUD_SHADOW;
-      hctx.shadowBlur = 2;
+      hctx.shadowBlur = 1.5;
       hctx.strokeRect(bx, by, boxW, boxH);
       drawHudText(text, bx + boxW / 2, y + 0.5, 'center', size, color, true);
       hctx.restore();
@@ -2590,22 +2683,54 @@
       hctx.restore();
     }
 
-    function renderDcsHud(nowMs) {
-      if (!armed) return;
-      const ac = geofs.aircraft && geofs.aircraft.instance;
-      if (!ac || !ac.llaLocation) return;
+    function drawStandardGunReticle(nose, hudScale, distM, hasTarget, nowMs) {
+      const rOuter = Math.max(20, Math.min(34, 24 * hudScale));
+      const rInner = Math.max(8, rOuter * 0.40);
+      hctx.save();
+      hctx.strokeStyle = HUD_BRIGHT;
+      hctx.fillStyle = HUD_BRIGHT;
+      hctx.lineWidth = 1.25;
 
-      const theme = applyActiveHudPalette();
-      const W = window.innerWidth;
-      const H = window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (dcsHudCanvas.width !== Math.round(W * dpr) || dcsHudCanvas.height !== Math.round(H * dpr)) {
-        dcsHudCanvas.width = Math.round(W * dpr);
-        dcsHudCanvas.height = Math.round(H * dpr);
+      // Outer 18-mil circular aiming reticle
+      hctx.beginPath();
+      hctx.arc(nose.x, nose.y, rOuter, 0, Math.PI * 2);
+      hctx.stroke();
+
+      // 4 cardinal MIL reference stadia ticks
+      [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach(a => {
+        hctx.beginPath();
+        hctx.moveTo(nose.x + Math.cos(a) * (rOuter - 3), nose.y + Math.sin(a) * (rOuter - 3));
+        hctx.lineTo(nose.x + Math.cos(a) * (rOuter + 5), nose.y + Math.sin(a) * (rOuter + 5));
+        hctx.stroke();
+      });
+
+      // Inner 6-mil ring + precision center pip
+      hctx.strokeStyle = HUD_GREEN;
+      hctx.lineWidth = 1.05;
+      hctx.beginPath();
+      hctx.arc(nose.x, nose.y, rInner, 0, Math.PI * 2);
+      hctx.stroke();
+
+      hctx.beginPath();
+      hctx.arc(nose.x, nose.y, 1.8, 0, Math.PI * 2);
+      hctx.fill();
+
+      // Dynamic range arc inside gun reticle when target is tracked within 1.0 NM
+      if (hasTarget && Number.isFinite(distM)) {
+        const rngFrac = Math.max(0.05, Math.min(1, distM / 1852));
+        hctx.strokeStyle = distM <= 1150 ? HUD_SHOOT : HUD_BRIGHT;
+        hctx.lineWidth = 2.0;
+        hctx.beginPath();
+        hctx.arc(nose.x, nose.y, rOuter - 3.5, -Math.PI / 2, -Math.PI / 2 + rngFrac * Math.PI * 2);
+        hctx.stroke();
+        if (distM <= 1150 && Math.sin(nowMs / 150) > -0.2) {
+          drawHudText('IN RNG', nose.x, nose.y + rOuter + 11, 'center', 9.5, HUD_SHOOT, true);
+        }
       }
-      hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      hctx.clearRect(0, 0, W, H);
+      hctx.restore();
+    }
 
+    function readFlightTelemetry(ac, nowMs) {
       const vals = (window.geofs && geofs.animation && geofs.animation.values) || {};
       const kias = Number.isFinite(vals.kias) ? vals.kias : ((ac.trueSpeed || ac.groundSpeed || 0) * 1.94384);
       const mach = Number.isFinite(vals.mach) ? vals.mach : ((ac.trueSpeed || ac.groundSpeed || 0) / 340.3);
@@ -2621,21 +2746,19 @@
           ? vals.gforce
           : (ac.accZ != null ? ac.accZ / 9.81 : 1.0);
 
-      // Compute exact aerospace Pitch (+ nose up) & Roll (+ right wing down) from worldRotation ENU axes
       let pitchDeg = (ac.htr && ac.htr[1]) ?? vals.pitch ?? 0;
       let rollRad  = -(((ac.htr && ac.htr[2]) ?? vals.roll ?? 0) * Math.PI) / 180;
       let fVecENU  = null;
       let rVecENU  = null;
       if (ac.object3d && ac.object3d.worldRotation) {
         const wr = ac.object3d.worldRotation;
-        rVecENU = wr[0]; // Aircraft Right in ENU (East, North, Up)
-        fVecENU = wr[1]; // Aircraft Forward in ENU
-        const uVecENU = wr[2]; // Aircraft Roof-Up in ENU
+        rVecENU = wr[0];
+        fVecENU = wr[1];
+        const uVecENU = wr[2];
         pitchDeg = (Math.asin(Math.max(-1, Math.min(1, fVecENU[2]))) * 180) / Math.PI;
         rollRad  = Math.atan2(-rVecENU[2], uVecENU[2]);
       }
 
-      // Compute true ground velocity vector for FPM climb/dive & drift/slip angle
       const groundSpdMps = Math.max(0, ac.groundSpeed || (kias / 1.94384));
       const vsMps = vsFpm * 0.00508;
       if (prevOwnLLA && prevOwnTs > 0 && nowMs - prevOwnTs >= 60) {
@@ -2658,13 +2781,138 @@
         prevOwnTs = nowMs;
       }
 
+      const basis = getAircraftBasisECEF();
+      let velDirECEF = basis ? basis.fE.clone() : null;
+      if (basis && groundSpdMps > 10) {
+        const slipRad = (smoothedDriftDeg * Math.PI) / 180;
+        const fpaRad = Math.atan2(vsMps, groundSpdMps);
+        const cosSlip = Math.cos(slipRad), sinSlip = Math.sin(slipRad);
+        const hX = basis.fE.x * cosSlip + basis.rE.x * sinSlip;
+        const hY = basis.fE.y * cosSlip + basis.rE.y * sinSlip;
+        const hZ = basis.fE.z * cosSlip + basis.rE.z * sinSlip;
+        const upE = safeNormalize(basis.origin, 0, 0, 1);
+        const cosFpa = Math.cos(fpaRad), sinFpa = Math.sin(fpaRad);
+        velDirECEF = safeNormalize(new Cesium.Cartesian3(
+          hX * cosFpa + upE.x * sinFpa,
+          hY * cosFpa + upE.y * sinFpa,
+          hZ * cosFpa + upE.z * sinFpa
+        ), basis.fE.x, basis.fE.y, basis.fE.z);
+      }
+
+      return {
+        kias, mach, altFt, aglFt, hdg, vsFpm, gLoad,
+        pitchDeg, rollRad, groundSpdMps, vsMps,
+        driftDeg: smoothedDriftDeg, basis, velDirECEF,
+      };
+    }
+
+    function computeHudCollimation(tel, W, H) {
       const cockpitMode = isCockpitCamera();
+      const scene = geofs.api && geofs.api.viewer && geofs.api.viewer.scene;
+      const cam = scene && scene.camera;
       const spNose = getNoseScreenPos();
+
+      let pxPerDeg = Math.max(6.5, Math.min(18.0, H * 0.0135));
+      if (cam && cam.frustum) {
+        let fovy = cam.frustum.fovy;
+        if (!Number.isFinite(fovy) && Number.isFinite(cam.frustum.fov)) {
+          const aspect = W / Math.max(1, H);
+          fovy = 2 * Math.atan(Math.tan(cam.frustum.fov * 0.5) / Math.max(0.5, aspect));
+        }
+        if (Number.isFinite(fovy) && fovy > 0.08 && fovy < 2.8) {
+          const optPxPerDeg = (H / (2 * Math.tan(fovy * 0.5))) * (Math.PI / 180);
+          if (Number.isFinite(optPxPerDeg)) {
+            pxPerDeg = Math.max(5.5, Math.min(26.0, optPxPerDeg));
+          }
+        }
+      }
+
+      let screenRollRad = tel.rollRad;
+      let spFpm = null;
+      const basis = tel.basis;
+      if (scene && basis && spNose) {
+        try {
+          const rad10 = (10 * Math.PI) / 180;
+          const c10 = Math.cos(rad10), s10 = Math.sin(rad10);
+          const up10World = new Cesium.Cartesian3(
+            basis.origin.x + (basis.fE.x * c10 + basis.uE.x * s10) * 500000,
+            basis.origin.y + (basis.fE.y * c10 + basis.uE.y * s10) * 500000,
+            basis.origin.z + (basis.fE.z * c10 + basis.uE.z * s10) * 500000
+          );
+          const spUp10 = Cesium.SceneTransforms.worldToWindowCoordinates(scene, up10World);
+          if (spUp10 && Number.isFinite(spUp10.x) && Number.isFinite(spUp10.y)) {
+            const dx = spUp10.x - spNose.x;
+            const dy = spUp10.y - spNose.y;
+            const dist10 = Math.hypot(dx, dy);
+            if (dist10 > 24 && dist10 < H * 0.65) {
+              pxPerDeg = Math.max(5.5, Math.min(26.0, dist10 / 10));
+              screenRollRad = Math.atan2(dx, -dy);
+            }
+          }
+          if (tel.velDirECEF && tel.groundSpdMps > 12) {
+            const fpmWorld = new Cesium.Cartesian3(
+              basis.origin.x + tel.velDirECEF.x * 500000,
+              basis.origin.y + tel.velDirECEF.y * 500000,
+              basis.origin.z + tel.velDirECEF.z * 500000
+            );
+            const rawFpm = Cesium.SceneTransforms.worldToWindowCoordinates(scene, fpmWorld);
+            if (rawFpm && Number.isFinite(rawFpm.x) && Number.isFinite(rawFpm.y)) {
+              spFpm = rawFpm;
+            }
+          }
+        } catch (e) {}
+      }
+
+      const hudScale = cockpitMode
+        ? Math.max(0.84, Math.min(1.06, Math.min(W / 1366, H / 768)))
+        : Math.max(0.90, Math.min(1.12, Math.min(W / 1366, H / 768)));
+
+      const hudCX = cockpitMode && spNose ? spNose.x : W * 0.5;
+      const hudCY = cockpitMode && spNose ? spNose.y : H * 0.45;
+      const halfW = cockpitMode
+        ? Math.min(205, Math.max(134, pxPerDeg * 12.6))
+        : Math.min(235, Math.max(168, W * 0.17));
+      const tapeH = Math.round((cockpitMode ? 156 : 182) * hudScale);
+
+      const combHalfW = halfW + (cockpitMode ? 54 : 84);
+      const combTop   = hudCY - Math.round((cockpitMode ? 142 : 162) * hudScale);
+      const combBot   = hudCY + Math.round((cockpitMode ? 132 : 148) * hudScale);
+
       const hudGlassInView = !cockpitMode || (
         spNose &&
-        spNose.x >= -190 && spNose.x <= W + 190 &&
-        spNose.y >= -190 && spNose.y <= H + 190
+        spNose.x >= -combHalfW * 0.65 && spNose.x <= W + combHalfW * 0.65 &&
+        spNose.y >= -110 && spNose.y <= H + 110
       );
+
+      return {
+        cockpitMode, hudGlassInView,
+        hudCX, hudCY, halfW, tapeH, hudScale, pxPerDeg,
+        screenRollRad, spNose, spFpm,
+        combX: hudCX - combHalfW,
+        combY: combTop,
+        combW: combHalfW * 2,
+        combH: Math.max(120, combBot - combTop),
+      };
+    }
+
+    function renderDcsHud(nowMs) {
+      if (!armed) return;
+      const ac = geofs.aircraft && geofs.aircraft.instance;
+      if (!ac || !ac.llaLocation) return;
+
+      const theme = applyActiveHudPalette();
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (dcsHudCanvas.width !== Math.round(W * dpr) || dcsHudCanvas.height !== Math.round(H * dpr)) {
+        dcsHudCanvas.width = Math.round(W * dpr);
+        dcsHudCanvas.height = Math.round(H * dpr);
+      }
+      hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      hctx.clearRect(0, 0, W, H);
+
+      const tel = readFlightTelemetry(ac, nowMs);
+      const col = computeHudCollimation(tel, W, H);
 
       const nowEpochMs = Date.now();
       const m = activeMissile || getNextMissile();
@@ -2674,33 +2922,34 @@
       const isIrHobsCapable = weaponMode === 'missile' && Boolean(m && m.seeker === 'IR' && m.count > 0);
       const chaffActive = (nowEpochMs - lastChaffSpoofTs) < 3500;
       const flareActive = (nowEpochMs - lastFlareSpoofTs) < 2800;
+      const gunModeActive = isAnyGunMode();
 
-      // Off-boresight cockpit view (pilot turned head sideways/rear): hide front HUD glass, show JHMCS Helmet Sight + HOBS seeker
-      if (!hudGlassInView) {
+      // Off-boresight cockpit view (pilot turned head sideways/up/rear): hide cockpit glass HUD, transition cleanly to JHMCS
+      if (!col.hudGlassInView) {
         const jCX = W * 0.5;
         const jCY = H * 0.44;
-        const jR = 36;
+        const jR = 32;
         hctx.save();
         hctx.shadowColor = HUD_SHADOW;
-        hctx.shadowBlur = HUD_HICON ? 2 : 4;
+        hctx.shadowBlur = HUD_HICON ? 2 : 3;
 
-        // JHMCS Aiming Cross / HOBS Helmet Reticle
         hctx.strokeStyle = isIrHobsCapable ? HUD_BRIGHT : HUD_DIM;
-        hctx.lineWidth = 1.3;
+        hctx.lineWidth = 1.15;
         hctx.setLineDash(lockedPlayer ? [] : [5, 5]);
         hctx.beginPath();
         hctx.arc(jCX, jCY, jR, 0, Math.PI * 2);
         hctx.stroke();
         hctx.setLineDash([]);
         hctx.beginPath();
-        hctx.moveTo(jCX - 6, jCY); hctx.lineTo(jCX + 6, jCY);
-        hctx.moveTo(jCX, jCY - 6); hctx.lineTo(jCX, jCY + 6);
+        hctx.moveTo(jCX - 5, jCY); hctx.lineTo(jCX + 5, jCY);
+        hctx.moveTo(jCX, jCY - 5); hctx.lineTo(jCX, jCY + 5);
         hctx.stroke();
-        drawHudText(
-          isIrHobsCapable ? `JHMCS HOBS (${m.offBoresightDeg || 40}\u00B0)` : 'JHMCS',
-          jCX, jCY + jR + 12, 'center', 10, HUD_DIM, true
-        );
-        drawHudText(`${Math.round(kias)}KT  ${Math.round(altFt)}FT`, jCX, jCY - jR - 12, 'center', 10, HUD_GREEN, true);
+
+        const jhmcsLbl = gunModeActive
+          ? `JHMCS ${weaponMode === 'dogfight' ? 'DGFT' : 'GUN'}`
+          : (isIrHobsCapable ? `JHMCS HOBS ${m.offBoresightDeg || 40}\u00B0` : 'JHMCS');
+        drawHudText(jhmcsLbl, jCX, jCY + jR + 11, 'center', 9.5, HUD_DIM, true);
+        drawHudText(`${Math.round(tel.kias)}  ${Math.round(tel.altFt)}`, jCX, jCY - jR - 11, 'center', 9.5, HUD_GREEN, true);
 
         if (!lockedPlayer) {
           targets.forEach(t => {
@@ -2711,15 +2960,15 @@
             const offDeg = getTargetNoseAngleDeg(t.lla);
             const inHobs = isIrHobsCapable && offDeg <= (m.offBoresightDeg || 40);
             hctx.strokeStyle = inHobs ? HUD_BRIGHT : HUD_DIM;
-            hctx.lineWidth = inHobs ? 1.4 : 1.1;
+            hctx.lineWidth = inHobs ? 1.3 : 1.05;
             hctx.beginPath();
-            hctx.moveTo(sp.x, sp.y - 8);
-            hctx.lineTo(sp.x + 8, sp.y);
-            hctx.lineTo(sp.x, sp.y + 8);
-            hctx.lineTo(sp.x - 8, sp.y);
+            hctx.moveTo(sp.x, sp.y - 7);
+            hctx.lineTo(sp.x + 7, sp.y);
+            hctx.lineTo(sp.x, sp.y + 7);
+            hctx.lineTo(sp.x - 7, sp.y);
             hctx.closePath();
             hctx.stroke();
-            drawHudText((dM / 1852).toFixed(1), sp.x, sp.y + 15, 'center', 9, inHobs ? HUD_BRIGHT : HUD_DIM);
+            drawHudText((dM / 1852).toFixed(1), sp.x, sp.y + 13, 'center', 8.5, inHobs ? HUD_BRIGHT : HUD_DIM);
           });
         } else {
           const tLLA = getLivePosition(lockedPlayer.id) || getPlayerLLA(lockedPlayer.marker, lockedPlayer.id);
@@ -2736,119 +2985,186 @@
             } else if (lastLockDistM === null) {
               lastLockDistM = distM;
               lastLockSampleTs = nowMs;
-              smoothedClosureKt = Math.round(kias * 0.8 + 150);
+              smoothedClosureKt = Math.round(tel.kias * 0.8 + 150);
             }
-            const dlz = computeDynamicDlz(m, myLLA, mach, tLLA, smoothedClosureKt);
+            const dlz = computeDynamicDlz(m, myLLA, tel.mach, tLLA, smoothedClosureKt);
             const offDeg = getTargetNoseAngleDeg(tLLA);
             const seekerOk = !m || offDeg <= (m.offBoresightDeg || 45);
             const canShoot = weaponMode === 'missile' && distM <= dlz.rMaxM && cd === 0 && Boolean(m) && seekerOk;
 
-            if (weaponMode === 'gun') {
+            if (gunModeActive && distM <= 4500) {
               const acFwdOff = getAircraftForwardECEF();
-              const myOrigOff = acFwdOff && acFwdOff.origin;
-              const ownSpdOff = Math.max(0, ac.trueSpeed || ac.groundSpeed || 0);
-              const gunPipOff = distM <= 4500
-                ? computeGunLeadPoint(lockedPlayer.id, tLLA, myOrigOff, acFwdOff, ownSpdOff, nowMs)
+              const gunPipOff = acFwdOff
+                ? computeGunLeadPoint(lockedPlayer.id, tLLA, acFwdOff.origin, acFwdOff, Math.max(0, ac.trueSpeed || ac.groundSpeed || 0), nowMs)
                 : null;
               if (gunPipOff && isOnScreen(gunPipOff)) {
                 drawEegsLeadPipper(gunPipOff, { x: jCX, y: jCY }, distM, nowMs);
               }
             }
             if (isOnScreen(lsp)) {
-              const boxHalf = 14;
-              hctx.strokeStyle = HUD_GREEN;
-              hctx.lineWidth = 1.8;
+              const boxHalf = 12;
+              hctx.strokeStyle = HUD_BRIGHT;
+              hctx.lineWidth = 1.4;
               hctx.strokeRect(lsp.x - boxHalf, lsp.y - boxHalf, boxHalf * 2, boxHalf * 2);
               if (canShoot && Math.sin(nowMs / 140) > -0.3) {
                 hctx.beginPath();
-                hctx.moveTo(lsp.x, lsp.y - 7);
-                hctx.lineTo(lsp.x + 7, lsp.y);
-                hctx.lineTo(lsp.x, lsp.y + 7);
-                hctx.lineTo(lsp.x - 7, lsp.y);
+                hctx.moveTo(lsp.x, lsp.y - 6);
+                hctx.lineTo(lsp.x + 6, lsp.y);
+                hctx.lineTo(lsp.x, lsp.y + 6);
+                hctx.lineTo(lsp.x - 6, lsp.y);
                 hctx.closePath();
                 hctx.stroke();
               }
               drawHudText(
-                `${distNM.toFixed(1)} | ${lockedPlayer.callsign}`,
-                lsp.x, lsp.y + boxHalf + 11, 'center', 11, HUD_GREEN, true
+                `${distNM.toFixed(1)} ${lockedPlayer.callsign}`,
+                lsp.x, lsp.y + boxHalf + 10, 'center', 9.5, HUD_GREEN, true
               );
               if (canShoot && Math.sin(nowMs / 150) > 0) {
                 drawHudText(
                   isIrHobsCapable ? `SHOOT HOBS ${Math.round(offDeg)}\u00B0` : 'SHOOT',
-                  lsp.x, lsp.y - boxHalf - 12, 'center', 11, HUD_SHOOT, true
+                  lsp.x, lsp.y - boxHalf - 10, 'center', 9.5, HUD_SHOOT, true
                 );
               }
             }
           }
         }
+        if (rwrThreatAlert && Math.sin(nowMs / 180) > -0.35) {
+          drawHudText(rwrThreatAlert.text, jCX, jCY - jR - 26, 'center', 10, rwrThreatAlert.color || '#ffaa33', true);
+        }
         if (nowMs - lastGunHitFlashTs < 260) {
-          drawHudText('X HIT X', jCX, jCY, 'center', 13, HUD_AMBER, true);
+          drawHudText('HIT', jCX, jCY, 'center', 11, HUD_AMBER, true);
         }
         hctx.restore();
         return;
       }
 
-      // Clean balanced HUD geometry: clear center view, tapes spaced cleanly outside narrow cockpit HUD struts
-      const hudScale = cockpitMode
-        ? Math.max(0.82, Math.min(0.95, Math.min(W / 1280, H / 720) * 0.90))
-        : 1.0;
-      const hudCX = cockpitMode ? spNose.x : W * 0.5;
-      const hudCY = cockpitMode ? spNose.y : H * 0.44;
-      const halfW = cockpitMode
-        ? Math.min(205, Math.max(155, W * 0.148))
-        : Math.min(225, Math.max(175, W * 0.19));
-      const tapeH = cockpitMode ? Math.round(176 * hudScale) : 196;
+      const {
+        cockpitMode, hudCX, hudCY, halfW, tapeH, hudScale, pxPerDeg,
+        screenRollRad, spNose, spFpm, combX, combY, combW, combH,
+      } = col;
+      const rollRad = screenRollRad;
 
       hctx.save();
       hctx.lineCap = 'round';
       hctx.lineJoin = 'round';
       hctx.shadowColor = HUD_SHADOW;
-      hctx.shadowBlur = 2;
+      hctx.shadowBlur = 1.5;
 
-      // -- 1. PITCH LADDER, 0 deg HORIZON LINE & FLIGHT PATH MARKER -------------
-      const ladderHalfClip = Math.max(66, Math.min(106, halfW * 0.54));
-      const ladderClipTop  = 96 * hudScale;
-      const ladderClipH    = 186 * hudScale;
+      // Cockpit mode: clip optical HUD symbology inside the physical HUD combiner glass aperture
+      if (cockpitMode) {
+        hctx.save();
+        const cLen = 10;
+        hctx.strokeStyle = HUD_DIM;
+        hctx.globalAlpha = 0.35;
+        hctx.lineWidth = 1.0;
+        hctx.beginPath();
+        hctx.moveTo(combX, combY + cLen); hctx.lineTo(combX, combY); hctx.lineTo(combX + cLen, combY);
+        hctx.moveTo(combX + combW - cLen, combY); hctx.lineTo(combX + combW, combY); hctx.lineTo(combX + combW, combY + cLen);
+        hctx.moveTo(combX, combY + combH - cLen); hctx.lineTo(combX, combY + combH); hctx.lineTo(combX + cLen, combY + combH);
+        hctx.moveTo(combX + combW - cLen, combY + combH); hctx.lineTo(combX + combW, combY + combH); hctx.lineTo(combX + combW, combY + combH - cLen);
+        hctx.stroke();
+        hctx.restore();
+
+        hctx.save();
+        hctx.beginPath();
+        hctx.rect(combX, combY, combW, combH);
+        hctx.clip();
+      }
+
+      // -- 1. UPPER CENTER: HEADING TAPE & BANK ROLL ARC --------------------
+      const hdgY = combY + Math.round(24 * hudScale);
+      const hdgTapeW = Math.min(combW - 44, cockpitMode ? 172 : 210);
       hctx.save();
       hctx.beginPath();
-      hctx.rect(hudCX - ladderHalfClip, hudCY - ladderClipTop, ladderHalfClip * 2, ladderClipH);
+      hctx.rect(hudCX - hdgTapeW / 2, hdgY - 18, hdgTapeW, 30);
       hctx.clip();
 
-      const pxPerDeg = 5.0 * hudScale;
+      const pxPerHdgDeg = cockpitMode ? 3.5 : 4.0;
+      hctx.strokeStyle = HUD_GREEN;
+      hctx.lineWidth = 1.05;
+      for (let offset = -26; offset <= 26; offset++) {
+        const tickDeg = Math.round(tel.hdg) + offset;
+        if (tickDeg % 5 !== 0) continue;
+        const normDeg = ((tickDeg % 360) + 360) % 360;
+        const x = hudCX + (tickDeg - tel.hdg) * pxPerHdgDeg;
+        const isMajor = normDeg % 10 === 0;
+        hctx.beginPath();
+        hctx.moveTo(x, hdgY + 4);
+        hctx.lineTo(x, hdgY + (isMajor ? 10 : 7));
+        hctx.stroke();
+        if (isMajor && Math.abs(x - hudCX) > 22) {
+          drawHudText(String(Math.round(normDeg / 10)).padStart(2, '0'), x, hdgY - 3, 'center', 9, HUD_GREEN);
+        }
+      }
+      hctx.restore();
+
+      // Boxed Current Heading
+      drawHudBoxedText(String(Math.round(tel.hdg) % 360).padStart(3, '0'), hudCX, hdgY - 5, 34, 15, 'center', 10);
+
+      // Bank Scale Arc cleanly below Upper Heading Tape
+      const arcCenterY = hdgY + 12;
+      const arcR = cockpitMode ? 28 : 34;
+      hctx.strokeStyle = HUD_GREEN;
+      hctx.lineWidth = 1.0;
+      [-45, -30, -20, -10, 0, 10, 20, 30, 45].forEach(deg => {
+        const a = Math.PI / 2 + (deg * Math.PI) / 180;
+        const rIn = (deg === 0 || Math.abs(deg) === 30) ? arcR - 5 : arcR - 3;
+        hctx.beginPath();
+        hctx.moveTo(hudCX + Math.cos(a) * rIn, arcCenterY + Math.sin(a) * rIn);
+        hctx.lineTo(hudCX + Math.cos(a) * arcR, arcCenterY + Math.sin(a) * arcR);
+        hctx.stroke();
+      });
+      const bankA = Math.PI / 2 - rollRad;
+      const bx = hudCX + Math.cos(bankA) * (arcR - 7);
+      const by = arcCenterY + Math.sin(bankA) * (arcR - 7);
+      hctx.beginPath();
+      hctx.arc(bx, by, 1.8, 0, Math.PI * 2);
+      hctx.fillStyle = HUD_BRIGHT;
+      hctx.fill();
+
+      // -- 2. COLLIMATED PITCH LADDER, 0 deg HORIZON & 3D VELOCITY FPM -------
+      const ladderHalfClip = Math.max(54, Math.min(82, halfW * 0.48));
+      const ladderClipTop  = Math.max(46, Math.min(76, hudCY - (hdgY + 46)));
+      const ladderClipBot  = Math.round((cockpitMode ? 78 : 90) * hudScale);
+      hctx.save();
+      hctx.beginPath();
+      hctx.rect(hudCX - ladderHalfClip, hudCY - ladderClipTop, ladderHalfClip * 2, ladderClipTop + ladderClipBot);
+      hctx.clip();
 
       hctx.save();
       hctx.translate(hudCX, hudCY);
       hctx.rotate(-rollRad);
-      hctx.translate(0, pitchDeg * pxPerDeg);
+      hctx.translate(0, tel.pitchDeg * pxPerDeg);
 
-      const minStep = Math.floor((pitchDeg - 35) / 5) * 5;
-      const maxStep = Math.ceil((pitchDeg + 35) / 5) * 5;
-      const lblFont = cockpitMode ? 9.5 : 10;
+      const spanDeg = Math.ceil((ladderClipTop + ladderClipBot) / Math.max(4, pxPerDeg)) + 10;
+      const minStep = Math.floor((tel.pitchDeg - spanDeg) / 5) * 5;
+      const maxStep = Math.ceil((tel.pitchDeg + spanDeg) / 5) * 5;
+      const lblFont = 9;
       for (let deg = minStep; deg <= maxStep; deg += 5) {
         if (deg > 90 || deg < -90) continue;
         const y = -deg * pxPerDeg;
         if (deg === 0) {
-          const hLim = Math.max(58, ladderHalfClip - 8);
-          const hGap = 18 * hudScale;
+          const hLim = Math.max(48, ladderHalfClip - 6);
+          const hGap = 15 * hudScale;
           hctx.setLineDash([]);
           hctx.strokeStyle = HUD_BRIGHT;
-          hctx.lineWidth = 1.8;
+          hctx.lineWidth = 1.35;
           hctx.beginPath();
-          hctx.moveTo(-hLim, y + 6);
+          hctx.moveTo(-hLim, y + 4);
           hctx.lineTo(-hLim, y);
           hctx.lineTo(-hGap, y);
           hctx.moveTo(hGap, y);
           hctx.lineTo(hLim, y);
-          hctx.lineTo(hLim, y + 6);
+          hctx.lineTo(hLim, y + 4);
           hctx.stroke();
         } else {
           const isDive = deg < 0;
-          const barW = 48 * hudScale;
-          const gap = 18 * hudScale;
-          const tip = isDive ? -6 : 6;
+          const barW = Math.min(42, ladderHalfClip - 22) * hudScale;
+          const gap = 15 * hudScale;
+          const tip = isDive ? -5 : 5;
           hctx.strokeStyle = HUD_GREEN;
-          hctx.lineWidth = 1.25;
-          hctx.setLineDash(isDive ? [5, 4] : []);
+          hctx.lineWidth = 1.05;
+          hctx.setLineDash(isDive ? [4, 4] : []);
           hctx.beginPath();
           hctx.moveTo(-barW, y + tip);
           hctx.lineTo(-barW, y);
@@ -2860,72 +3176,78 @@
           hctx.setLineDash([]);
 
           const lbl = deg > 0 ? `+${deg}` : String(deg);
-          drawHudText(lbl, -barW - 4, y, 'right', lblFont, HUD_GREEN);
-          drawHudText(lbl, barW + 4, y, 'left', lblFont, HUD_GREEN);
+          drawHudText(lbl, -barW - 3, y, 'right', lblFont, HUD_GREEN);
+          drawHudText(lbl, barW + 3, y, 'left', lblFont, HUD_GREEN);
         }
       }
+      hctx.restore();
 
-      // Flight Path Marker / Velocity Vector (-o-)
-      const fpAngleDeg = groundSpdMps > 10
-        ? (Math.atan2(vsMps, groundSpdMps) * 180) / Math.PI
-        : pitchDeg;
-      const fpmRelY = Math.max(-85 * hudScale, Math.min(85 * hudScale, (pitchDeg - fpAngleDeg) * pxPerDeg));
-      const fpmX = Math.max(-72 * hudScale, Math.min(72 * hudScale, smoothedDriftDeg * pxPerDeg));
-      const fpmY = -pitchDeg * pxPerDeg + fpmRelY;
+      // 3D Optical Flight Path Marker / Velocity Vector (-o-)
+      let fpmX = hudCX;
+      let fpmY = hudCY;
+      if (spFpm && tel.groundSpdMps > 12) {
+        fpmX = Math.max(hudCX - ladderHalfClip + 14, Math.min(hudCX + ladderHalfClip - 14, spFpm.x));
+        fpmY = Math.max(hudCY - ladderClipTop + 14, Math.min(hudCY + ladderClipBot - 14, spFpm.y));
+      } else {
+        const fpAngleDeg = tel.groundSpdMps > 10 ? (Math.atan2(tel.vsMps, tel.groundSpdMps) * 180) / Math.PI : tel.pitchDeg;
+        const dPitchPx = Math.max(-ladderClipBot + 14, Math.min(ladderClipTop - 14, (tel.pitchDeg - fpAngleDeg) * pxPerDeg));
+        const dDriftPx = Math.max(-ladderHalfClip + 14, Math.min(ladderHalfClip - 14, tel.driftDeg * pxPerDeg));
+        const cR = Math.cos(rollRad), sR = Math.sin(rollRad);
+        fpmX = hudCX + dDriftPx * cR - dPitchPx * sR;
+        fpmY = hudCY + dDriftPx * sR + dPitchPx * cR;
+      }
       hctx.strokeStyle = HUD_BRIGHT;
-      hctx.lineWidth = 1.5;
+      hctx.lineWidth = 1.25;
       hctx.beginPath();
-      hctx.arc(fpmX, fpmY, 5, 0, Math.PI * 2);
-      hctx.moveTo(fpmX - 13, fpmY); hctx.lineTo(fpmX - 5, fpmY);
-      hctx.moveTo(fpmX + 5, fpmY); hctx.lineTo(fpmX + 13, fpmY);
-      hctx.moveTo(fpmX, fpmY - 5); hctx.lineTo(fpmX, fpmY - 11);
+      hctx.arc(fpmX, fpmY, 4.2, 0, Math.PI * 2);
+      hctx.moveTo(fpmX - 11, fpmY); hctx.lineTo(fpmX - 4.2, fpmY);
+      hctx.moveTo(fpmX + 4.2, fpmY); hctx.lineTo(fpmX + 11, fpmY);
+      hctx.moveTo(fpmX, fpmY - 4.2); hctx.lineTo(fpmX, fpmY - 9.5);
+      hctx.stroke();
+
+      // Fixed Aircraft Waterline / Boresight Datum (-v-)
+      hctx.strokeStyle = HUD_BRIGHT;
+      hctx.lineWidth = 1.25;
+      hctx.beginPath();
+      hctx.moveTo(hudCX - 10, hudCY);
+      hctx.lineTo(hudCX - 3.5, hudCY);
+      hctx.lineTo(hudCX, hudCY + 3.5);
+      hctx.lineTo(hudCX + 3.5, hudCY);
+      hctx.lineTo(hudCX + 10, hudCY);
       hctx.stroke();
 
       hctx.restore();
 
-      // Fixed Aircraft Boresight / Waterline Datum (-v-) at exact HUD center
-      hctx.strokeStyle = HUD_BRIGHT;
-      hctx.lineWidth = 1.5;
-      hctx.beginPath();
-      hctx.moveTo(hudCX - 12, hudCY);
-      hctx.lineTo(hudCX - 4, hudCY);
-      hctx.lineTo(hudCX, hudCY + 4);
-      hctx.lineTo(hudCX + 4, hudCY);
-      hctx.lineTo(hudCX + 12, hudCY);
-      hctx.stroke();
-
-      hctx.restore();
-
-      // -- 2. AIRSPEED TAPE & DATA BLOCK (Left) ----------------------------
-      const spdX = hudCX - halfW;
-      const boxFont = cockpitMode ? 12 : 13;
-      const spdBoxW = cockpitMode ? 44 : 48;
-      const boxH    = cockpitMode ? 20 : 22;
-      const tickFont = 10;
-      const dataFont = cockpitMode ? 11 : 12;
-      const subFont  = cockpitMode ? 10 : 10.5;
+      // -- 3. LEFT COLUMN: AIRSPEED TAPE, MACH & G-LOAD ----------------------
+      const spdX     = hudCX - halfW;
+      const boxFont  = 10.5;
+      const spdBoxW  = 38;
+      const boxH     = 17;
+      const tickFont = 9;
+      const dataFont = 9.5;
+      const subFont  = 9;
 
       hctx.save();
       hctx.beginPath();
-      hctx.rect(spdX - 54, hudCY - tapeH / 2, 60, tapeH);
+      hctx.rect(spdX - 46, hudCY - tapeH / 2, 52, tapeH);
       hctx.clip();
 
-      const pxPerKt = 2.4 * hudScale;
-      const minKt = Math.floor((kias - 60) / 10) * 10;
-      const maxKt = Math.ceil((kias + 60) / 10) * 10;
+      const pxPerKt = 2.1 * hudScale;
+      const minKt = Math.floor((tel.kias - 55) / 10) * 10;
+      const maxKt = Math.ceil((tel.kias + 55) / 10) * 10;
       hctx.strokeStyle = HUD_GREEN;
-      hctx.lineWidth = 1.2;
+      hctx.lineWidth = 1.05;
 
       for (let kt = minKt; kt <= maxKt; kt += 10) {
         if (kt < 0) continue;
-        const y = hudCY - (kt - kias) * pxPerKt;
+        const y = hudCY - (kt - tel.kias) * pxPerKt;
         const isMajor = kt % 50 === 0 || kt % 20 === 0;
         hctx.beginPath();
         hctx.moveTo(spdX, y);
-        hctx.lineTo(spdX - (isMajor ? 8 : 4), y);
+        hctx.lineTo(spdX - (isMajor ? 7 : 3.5), y);
         hctx.stroke();
-        if (kt % 50 === 0 && Math.abs(y - hudCY) > 14) {
-          drawHudText(String(kt), spdX - 11, y, 'right', tickFont);
+        if (kt % 50 === 0 && Math.abs(y - hudCY) > 12) {
+          drawHudText(String(kt), spdX - 9, y, 'right', tickFont);
         }
       }
       hctx.beginPath();
@@ -2934,74 +3256,39 @@
       hctx.stroke();
       hctx.restore();
 
-      // Airspeed Box & pointer
-      drawHudBoxedText(String(Math.round(kias)).padStart(3, ' '), spdX - 6, hudCY, spdBoxW, boxH, 'right', boxFont);
-      drawHudText('C', spdX + 5, hudCY, 'left', subFont);
+      drawHudBoxedText(String(Math.round(tel.kias)).padStart(3, ' '), spdX - 5, hudCY, spdBoxW, boxH, 'right', boxFont);
+      drawHudText('C', spdX + 4, hudCY, 'left', subFont, HUD_DIM);
+      drawHudText(`G ${tel.gLoad.toFixed(1)}`, spdX - 5, hudCY - tapeH / 2 - 10, 'right', dataFont, Math.abs(tel.gLoad) >= 7.8 ? HUD_AMBER : HUD_BRIGHT, true);
 
-      // G-Load above airspeed tape
-      drawHudText(`G ${gLoad.toFixed(1)}`, spdX - 6, hudCY - tapeH / 2 - 12, 'right', dataFont, HUD_BRIGHT, true);
-
-      // Master Arm, Mach & Active Weapon Mode stack below airspeed tape
       const leftBlockX = spdX - 4;
-      const leftBlockY = hudCY + tapeH / 2 + 15;
-      const rowStep = cockpitMode ? 15 : 16;
+      const leftBlockY = hudCY + tapeH / 2 + 12;
+      const rowStep = 13;
+      drawHudText(`M ${tel.mach.toFixed(2)}`, leftBlockX, leftBlockY, 'right', dataFont);
+      drawHudText('ARM', leftBlockX, leftBlockY + rowStep, 'right', subFont, HUD_BRIGHT, true);
 
-      drawHudText(
-        weaponMode === 'missile' && cd > 0 ? `WAIT ${cd}S` : 'ARM',
-        leftBlockX,
-        leftBlockY,
-        'right',
-        dataFont,
-        weaponMode === 'missile' && cd > 0 ? HUD_AMBER : HUD_BRIGHT,
-        true
-      );
-      drawHudText(mach.toFixed(2), leftBlockX, leftBlockY + rowStep, 'right', dataFont);
-      if (weaponMode === 'gun') {
-        drawHudText('20MM GUN', leftBlockX, leftBlockY + rowStep * 2, 'right', dataFont, HUD_BRIGHT, true);
-        drawHudText(`EEGS/${acmMode}`, leftBlockX, leftBlockY + rowStep * 3, 'right', subFont, HUD_DIM);
-      } else {
-        drawHudText(
-          m ? `${m.count} ${m.name}` : '0 NONE',
-          leftBlockX,
-          leftBlockY + rowStep * 2,
-          'right',
-          dataFont,
-          m ? HUD_BRIGHT : HUD_AMBER,
-          true
-        );
-        const foxStr = m ? `FOX${m.fox || 3}/${acmMode}` : `MSL/${acmMode}`;
-        drawHudText(foxStr, leftBlockX, leftBlockY + rowStep * 3, 'right', subFont, HUD_DIM);
-        if (loadout.length > 1) {
-          const rackStr = loadout
-            .map((s, idx) => (idx === activeSlotIdx ? `[${s.name}:${s.count}]` : `${s.name}:${s.count}`))
-            .join(' ');
-          drawHudText(rackStr, leftBlockX, leftBlockY + rowStep * 4, 'right', subFont, HUD_DIM);
-        }
-      }
-
-      // -- 3. ALTITUDE TAPE & DATA BLOCK (Right) ---------------------------
+      // -- 4. RIGHT COLUMN: ALTITUDE TAPE, RADAR ALT & VERTICAL SPEED --------
       const altX = hudCX + halfW;
-      const altBoxW = cockpitMode ? 52 : 56;
+      const altBoxW = 44;
       hctx.save();
       hctx.beginPath();
-      hctx.rect(altX - 4, hudCY - tapeH / 2, 62, tapeH);
+      hctx.rect(altX - 4, hudCY - tapeH / 2, 54, tapeH);
       hctx.clip();
 
-      const pxPerFt = 0.15 * hudScale;
-      const minAlt = Math.floor((altFt - 800) / 100) * 100;
-      const maxAlt = Math.ceil((altFt + 800) / 100) * 100;
+      const pxPerFt = 0.14 * hudScale;
+      const minAlt = Math.floor((tel.altFt - 750) / 100) * 100;
+      const maxAlt = Math.ceil((tel.altFt + 750) / 100) * 100;
       hctx.strokeStyle = HUD_GREEN;
-      hctx.lineWidth = 1.2;
+      hctx.lineWidth = 1.05;
 
       for (let ft = minAlt; ft <= maxAlt; ft += 100) {
-        const y = hudCY - (ft - altFt) * pxPerFt;
+        const y = hudCY - (ft - tel.altFt) * pxPerFt;
         const isMajor = ft % 500 === 0;
         hctx.beginPath();
         hctx.moveTo(altX, y);
-        hctx.lineTo(altX + (isMajor ? 8 : 4), y);
+        hctx.lineTo(altX + (isMajor ? 7 : 3.5), y);
         hctx.stroke();
-        if (isMajor && Math.abs(y - hudCY) > 14) {
-          drawHudText((ft / 1000).toFixed(1), altX + 11, y, 'left', tickFont);
+        if (isMajor && Math.abs(y - hudCY) > 12) {
+          drawHudText((ft / 1000).toFixed(1), altX + 9, y, 'left', tickFont);
         }
       }
       hctx.beginPath();
@@ -3010,116 +3297,45 @@
       hctx.stroke();
       hctx.restore();
 
-      // Altitude Box
-      drawHudBoxedText(String(Math.round(altFt)), altX + 6, hudCY, altBoxW, boxH, 'left', boxFont);
+      drawHudBoxedText(String(Math.round(tel.altFt)), altX + 5, hudCY, altBoxW, boxH, 'left', boxFont);
 
-      // Top-right HUD mode + active CMS status readout
       const cmsStatus = chaffActive && flareActive ? 'CHAF/FLR'
         : chaffActive ? 'CHAF'
         : flareActive ? 'FLR'
-        : theme.short;
+        : `${theme.short} ${Math.round(hudBrightness * 100)}%`;
       drawHudText(
         cmsStatus,
-        altX + 6,
-        hudCY - tapeH / 2 - 12,
+        altX + 5,
+        hudCY - tapeH / 2 - 10,
         'left',
         subFont,
         (chaffActive || flareActive) ? HUD_AMBER : HUD_DIM,
         true
       );
 
-      // Radar Altimeter + Nearby Count below Altitude tape
       let nearby = 0;
       targets.forEach(t => {
         if (haversineM(myLLA[0], myLLA[1], t.lla.lat, t.lla.lon) <= RANGE_M) nearby++;
       });
 
-      const rightBlockX = altX + 6;
-      const rightBlockY = hudCY + tapeH / 2 + 15;
-      drawHudText(`R ${String(Math.round(aglFt)).padStart(5, ' ')}`, rightBlockX, rightBlockY, 'left', dataFont);
-      drawHudText(
-        `VS ${vsFpm >= 0 ? '+' : ''}${Math.round(vsFpm)}`,
-        rightBlockX,
-        rightBlockY + rowStep,
-        'left',
-        subFont,
-        HUD_DIM
-      );
-      drawHudText(
-        `TGT ${nearby}`,
-        rightBlockX,
-        rightBlockY + rowStep * 2,
-        'left',
-        subFont,
-        nearby > 0 ? HUD_BRIGHT : HUD_DIM
-      );
+      const rightBlockX = altX + 5;
+      const rightBlockY = hudCY + tapeH / 2 + 12;
+      drawHudText(`R ${String(Math.round(tel.aglFt)).padStart(4, ' ')}`, rightBlockX, rightBlockY, 'left', dataFont);
+      drawHudText(`VS ${tel.vsFpm >= 0 ? '+' : ''}${Math.round(tel.vsFpm)}`, rightBlockX, rightBlockY + rowStep, 'left', subFont, HUD_DIM);
+      drawHudText(`TGT ${nearby}`, rightBlockX, rightBlockY + rowStep * 2, 'left', subFont, nearby > 0 ? HUD_BRIGHT : HUD_DIM);
 
-      // -- 4. HEADING TAPE & ROLL ARC (Bottom Center, cleanly below pitch ladder) --
-      const hdgY = hudCY + (cockpitMode ? 126 * hudScale : 146);
-      const hdgTapeW = cockpitMode ? 186 : 220;
-      hctx.save();
-      hctx.beginPath();
-      hctx.rect(hudCX - hdgTapeW / 2, hdgY - 22, hdgTapeW, 34);
-      hctx.clip();
-
-      const pxPerHdgDeg = cockpitMode ? 3.8 : 4.2;
-      hctx.strokeStyle = HUD_GREEN;
-      hctx.lineWidth = 1.2;
-      for (let offset = -25; offset <= 25; offset++) {
-        const tickDeg = Math.round(hdg) + offset;
-        if (tickDeg % 5 !== 0) continue;
-        const normDeg = ((tickDeg % 360) + 360) % 360;
-        const x = hudCX + (tickDeg - hdg) * pxPerHdgDeg;
-        const isMajor = normDeg % 10 === 0;
-        hctx.beginPath();
-        hctx.moveTo(x, hdgY - 11);
-        hctx.lineTo(x, hdgY - (isMajor ? 18 : 14));
-        hctx.stroke();
-        if (isMajor && Math.abs(x - hudCX) > 24) {
-          drawHudText(String(normDeg).padStart(3, '0'), x, hdgY - 2, 'center', tickFont);
-        }
-      }
-      hctx.restore();
-
-      // Boxed Current Heading
-      drawHudBoxedText(String(Math.round(hdg) % 360).padStart(3, '0'), hudCX, hdgY - 2, 42, 20, 'center', 12);
-
-      // Bank angle ticks arc cleanly below heading tape
-      const arcCenterY = hdgY + 4;
-      const arcR = cockpitMode ? 38 : 46;
-      hctx.strokeStyle = HUD_GREEN;
-      hctx.lineWidth = 1.15;
-      [-45, -30, -20, -10, 0, 10, 20, 30, 45].forEach(deg => {
-        const a = Math.PI / 2 + (deg * Math.PI) / 180;
-        const rIn = deg === 0 || Math.abs(deg) === 30 ? arcR - 6 : arcR - 3.5;
-        hctx.beginPath();
-        hctx.moveTo(hudCX + Math.cos(a) * rIn, arcCenterY + Math.sin(a) * rIn);
-        hctx.lineTo(hudCX + Math.cos(a) * arcR, arcCenterY + Math.sin(a) * arcR);
-        hctx.stroke();
-      });
-      // Bank pointer dot
-      const bankA = Math.PI / 2 - rollRad;
-      const bx = hudCX + Math.cos(bankA) * (arcR - 8);
-      const by = arcCenterY + Math.sin(bankA) * (arcR - 8);
-      hctx.beginPath();
-      hctx.arc(bx, by, 2.3, 0, Math.PI * 2);
-      hctx.fillStyle = HUD_BRIGHT;
-      hctx.fill();
-
-      // -- 5. 3D NOSE GUN / BORESIGHT CROSS (+) ----------------------------
+      // -- 5. NOSE GUN / BORESIGHT CROSS (+) ---------------------------------
       const nose = cockpitMode ? spNose : (spNose || nosePos);
       hctx.strokeStyle = HUD_BRIGHT;
-      hctx.lineWidth = 1.4;
+      hctx.lineWidth = 1.25;
       hctx.beginPath();
-      hctx.moveTo(nose.x - 7, nose.y); hctx.lineTo(nose.x - 2, nose.y);
-      hctx.moveTo(nose.x + 2, nose.y); hctx.lineTo(nose.x + 7, nose.y);
-      hctx.moveTo(nose.x, nose.y - 7); hctx.lineTo(nose.x, nose.y - 2);
-      hctx.moveTo(nose.x, nose.y + 2); hctx.lineTo(nose.x, nose.y + 7);
+      hctx.moveTo(nose.x - 6, nose.y); hctx.lineTo(nose.x - 2, nose.y);
+      hctx.moveTo(nose.x + 2, nose.y); hctx.lineTo(nose.x + 6, nose.y);
+      hctx.moveTo(nose.x, nose.y - 6); hctx.lineTo(nose.x, nose.y - 2);
+      hctx.moveTo(nose.x, nose.y + 2); hctx.lineTo(nose.x, nose.y + 6);
       hctx.stroke();
 
-      // -- 6. WEAPON-MODE TARGETING & AIMING SYMBOLOGY (GUN vs MISSILE) ------
-      const isGunMode = weaponMode === 'gun';
-
+      // -- 6. ACTIVE WEAPON MODE SYMBOLOGY (ONLY ACTIVE MODE SHOWN) ----------
       if (!lockedPlayer) {
         targets.forEach(t => {
           const dM = haversineM(myLLA[0], myLLA[1], t.lla.lat, t.lla.lon);
@@ -3129,45 +3345,49 @@
           const dNM = (dM / 1852).toFixed(1);
           hctx.save();
           hctx.strokeStyle = HUD_DIM;
-          hctx.lineWidth = 1.1;
+          hctx.lineWidth = 1.05;
           hctx.beginPath();
-          hctx.moveTo(sp.x, sp.y - 7);
-          hctx.lineTo(sp.x + 7, sp.y);
-          hctx.lineTo(sp.x, sp.y + 7);
-          hctx.lineTo(sp.x - 7, sp.y);
+          hctx.moveTo(sp.x, sp.y - 6);
+          hctx.lineTo(sp.x + 6, sp.y);
+          hctx.lineTo(sp.x, sp.y + 6);
+          hctx.lineTo(sp.x - 6, sp.y);
           hctx.closePath();
           hctx.stroke();
-          drawHudText(dNM, sp.x, sp.y + 13, 'center', 9, HUD_DIM);
+          drawHudText(dNM, sp.x, sp.y + 11, 'center', 8.5, HUD_DIM);
           hctx.restore();
         });
 
-        if (acmMode === 'VS') {
+        if (weaponMode === 'gun') {
+          // Mode 2: Standard Gun Reticle ONLY
+          drawStandardGunReticle(nose, hudScale, null, false, nowMs);
+        } else if (weaponMode === 'dogfight') {
+          // Mode 3: Dogfight Vertical Gun Mode (triangular EEGS funnel + VS scan rails)
           drawAcmVerticalScanRails(nose, hudScale, nowMs);
-        }
-
-        if (isGunMode) {
-          // Gun Mode: show EEGS curved gun funnel ONLY
-          drawEegsFunnel(nose, hudScale, rollRad, gLoad, smoothedDriftDeg, false);
-        } else if (acmMode !== 'VS') {
-          // Missile Mode BORE: show scanning ACM Seeker Circle ONLY
-          const acmR = 40 * hudScale;
-          const pulse = 0.65 + 0.35 * Math.sin(nowMs / 240);
-          hctx.save();
-          hctx.globalAlpha = pulse;
-          hctx.strokeStyle = HUD_GREEN;
-          hctx.lineWidth = 1.25;
-          hctx.setLineDash([6, 4]);
-          hctx.beginPath();
-          hctx.arc(nose.x, nose.y, acmR, 0, Math.PI * 2);
-          hctx.stroke();
-          hctx.setLineDash([]);
-          [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach(a => {
+          drawEegsFunnel(nose, hudScale, rollRad, tel.gLoad, tel.driftDeg, false);
+        } else {
+          // Mode 1: Missile Mode ONLY (VS rails or BORE scanning circle)
+          if (acmMode === 'VS') {
+            drawAcmVerticalScanRails(nose, hudScale, nowMs);
+          } else {
+            const acmR = 34 * hudScale;
+            const pulse = 0.65 + 0.35 * Math.sin(nowMs / 240);
+            hctx.save();
+            hctx.globalAlpha = pulse;
+            hctx.strokeStyle = HUD_GREEN;
+            hctx.lineWidth = 1.15;
+            hctx.setLineDash([5, 4]);
             hctx.beginPath();
-            hctx.moveTo(nose.x + Math.cos(a) * acmR, nose.y + Math.sin(a) * acmR);
-            hctx.lineTo(nose.x + Math.cos(a) * (acmR + 6), nose.y + Math.sin(a) * (acmR + 6));
+            hctx.arc(nose.x, nose.y, acmR, 0, Math.PI * 2);
             hctx.stroke();
-          });
-          hctx.restore();
+            hctx.setLineDash([]);
+            [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach(a => {
+              hctx.beginPath();
+              hctx.moveTo(nose.x + Math.cos(a) * acmR, nose.y + Math.sin(a) * acmR);
+              hctx.lineTo(nose.x + Math.cos(a) * (acmR + 5), nose.y + Math.sin(a) * (acmR + 5));
+              hctx.stroke();
+            });
+            hctx.restore();
+          }
         }
       } else {
         const tLLA = getLivePosition(lockedPlayer.id) || getPlayerLLA(lockedPlayer.marker, lockedPlayer.id);
@@ -3176,7 +3396,6 @@
           const distNM = distM / 1852;
           const lsp    = getScreenPosFromLLA(tLLA);
 
-          // Closure rate (kt)
           if (lastLockDistM !== null && nowMs - lastLockSampleTs >= 120) {
             const dtS = (nowMs - lastLockSampleTs) / 1000;
             const rawKt = ((lastLockDistM - distM) / Math.max(dtS, 0.05)) * 1.94384;
@@ -3186,59 +3405,58 @@
           } else if (lastLockDistM === null) {
             lastLockDistM = distM;
             lastLockSampleTs = nowMs;
-            smoothedClosureKt = Math.round(kias * 0.8 + 150);
+            smoothedClosureKt = Math.round(tel.kias * 0.8 + 150);
           }
 
-          if (isGunMode) {
+          if (gunModeActive) {
             const acFwd = getAircraftForwardECEF();
             const gunPip = (distM <= 4500 && acFwd)
               ? computeGunLeadPoint(lockedPlayer.id, tLLA, acFwd.origin, acFwd, Math.max(0, ac.trueSpeed || ac.groundSpeed || 0), nowMs)
               : null;
-            drawEegsFunnel(nose, hudScale, rollRad, gLoad, smoothedDriftDeg, Boolean(gunPip));
+
+            if (weaponMode === 'gun') {
+              drawStandardGunReticle(nose, hudScale, distM, true, nowMs);
+            } else {
+              drawEegsFunnel(nose, hudScale, rollRad, tel.gLoad, tel.driftDeg, Boolean(gunPip));
+            }
             if (gunPip && isOnScreen(gunPip)) {
               drawEegsLeadPipper(gunPip, nose, distM, nowMs);
             }
 
             if (lsp) {
-              const boxHalf = 13;
+              const boxHalf = 11;
               hctx.save();
               hctx.strokeStyle = distM <= 1150 ? HUD_BRIGHT : HUD_GREEN;
-              hctx.lineWidth = 1.6;
+              hctx.lineWidth = 1.4;
               hctx.strokeRect(lsp.x - boxHalf, lsp.y - boxHalf, boxHalf * 2, boxHalf * 2);
               hctx.restore();
 
               const rngTag = distM < 1852 ? `${Math.round(distM)}M` : `${distNM.toFixed(1)}NM`;
-              drawHudText(
-                `${rngTag} | ${lockedPlayer.callsign}`,
-                lsp.x, lsp.y + boxHalf + 11, 'center', 10, HUD_GREEN, true
-              );
+              drawHudText(`${rngTag} ${lockedPlayer.callsign}`, lsp.x, lsp.y + boxHalf + 9, 'center', 9, HUD_GREEN, true);
             }
 
-            const gunInfoX = cockpitMode ? (altX + 54) : (altX + 68 * hudScale);
-            const gunInfoY = hudCY - 32 * hudScale;
+            // Compact Gun Target Telemetry cleanly inside right glass beside ALT tape
+            const gunInfoX = altX - 10;
+            const gunInfoY = hudCY - 42 * hudScale;
             const tBrg = Math.round(calcBearingDeg(myLLA[0], myLLA[1], tLLA.lat, tLLA.lon));
-            drawHudText('GUN TGT', gunInfoX, gunInfoY, 'left', subFont, HUD_DIM);
             drawHudText(
               distM < 1852 ? `${Math.round(distM)}M` : `${distNM.toFixed(1)}NM`,
-              gunInfoX, gunInfoY + 13, 'left', dataFont, distM <= 1150 ? HUD_SHOOT : HUD_GREEN, true
+              gunInfoX, gunInfoY, 'right', subFont, distM <= 1150 ? HUD_SHOOT : HUD_BRIGHT, true
             );
-            drawHudText(
-              `CLS ${smoothedClosureKt >= 0 ? '+' : ''}${Math.round(smoothedClosureKt)}`,
-              gunInfoX, gunInfoY + 26, 'left', subFont
-            );
-            drawHudText(`${String(tBrg).padStart(3, '0')}\u00B0`, gunInfoX, gunInfoY + 39, 'left', subFont, HUD_DIM);
+            drawHudText(`C${smoothedClosureKt >= 0 ? '+' : ''}${Math.round(smoothedClosureKt)}`, gunInfoX, gunInfoY + 11, 'right', subFont);
+            drawHudText(`${String(tBrg).padStart(3, '0')}\u00B0`, gunInfoX, gunInfoY + 22, 'right', subFont, HUD_DIM);
           } else {
-            // MISSILE MODE: Dynamic DLZ, Fox-3 Pitbull Timer, ASE Seeker Circle & Shoot Box
-            const dlz = computeDynamicDlz(m, myLLA, mach, tLLA, smoothedClosureKt);
+            // Mode 1: MISSILE MODE ONLY (Dynamic DLZ inside glass, ASE, TD Box, Pitbull)
+            const dlz = computeDynamicDlz(m, myLLA, tel.mach, tLLA, smoothedClosureKt);
             const offDeg = getTargetNoseAngleDeg(tLLA);
             const seekerInFov = !m || offDeg <= (m.offBoresightDeg || 35) || Boolean(lockedViaRadar);
             const inMaxRng = distM <= dlz.rMaxM;
             const inNeZone = distM <= dlz.rNeM && distM >= dlz.rMinM;
             const canShoot = inMaxRng && distM >= dlz.rMinM && cd === 0 && Boolean(m) && seekerInFov;
 
-            const aseR = (cockpitMode ? 52 : 66) * hudScale;
+            const aseR = (cockpitMode ? 44 : 56) * hudScale;
             hctx.strokeStyle = inNeZone ? HUD_BRIGHT : HUD_GREEN;
-            hctx.lineWidth = inNeZone ? 1.65 : 1.35;
+            hctx.lineWidth = inNeZone ? 1.45 : 1.15;
             hctx.beginPath();
             hctx.arc(nose.x, nose.y, aseR, 0, Math.PI * 2);
             hctx.stroke();
@@ -3246,9 +3464,9 @@
             drawHudText(
               distNM < 10 ? distNM.toFixed(1) : String(Math.round(distNM)),
               nose.x,
-              nose.y - 18 * hudScale,
+              nose.y - 14 * hudScale,
               'center',
-              dataFont,
+              9.5,
               HUD_GREEN,
               true
             );
@@ -3260,67 +3478,61 @@
               const ux = dx / sDist;
               const uy = dy / sDist;
 
-              // Steering Cue Dot inside ASE circle
-              const steerDist = Math.min(aseR - 8, sDist * 0.45);
-              const sx = nose.x + ux * steerDist;
-              const sy = nose.y + uy * steerDist;
+              const steerDist = Math.min(aseR - 7, sDist * 0.45);
               hctx.beginPath();
-              hctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
-              hctx.fillStyle = HUD_GREEN;
+              hctx.arc(nose.x + ux * steerDist, nose.y + uy * steerDist, 3.0, 0, Math.PI * 2);
+              hctx.fillStyle = HUD_BRIGHT;
               hctx.fill();
 
-              // Diamond on ASE rim pointing toward target
               const rx = nose.x + ux * aseR;
               const ry = nose.y + uy * aseR;
               hctx.save();
               hctx.translate(rx, ry);
               hctx.rotate(Math.atan2(uy, ux));
               hctx.beginPath();
-              hctx.moveTo(4.5, 0); hctx.lineTo(0, 3.5); hctx.lineTo(-4.5, 0); hctx.lineTo(0, -3.5); hctx.closePath();
-              hctx.strokeStyle = HUD_GREEN;
+              hctx.moveTo(4, 0); hctx.lineTo(0, 3); hctx.lineTo(-4, 0); hctx.lineTo(0, -3); hctx.closePath();
+              hctx.strokeStyle = HUD_BRIGHT;
               hctx.stroke();
               hctx.restore();
 
-              if (sDist > aseR + 16) {
+              if (sDist > aseR + 14) {
                 hctx.save();
                 hctx.strokeStyle = HUD_DIM;
                 hctx.lineWidth = 1;
                 hctx.setLineDash([4, 4]);
                 hctx.beginPath();
-                hctx.moveTo(nose.x + ux * (aseR + 5), nose.y + uy * (aseR + 5));
-                hctx.lineTo(lsp.x - ux * 16, lsp.y - uy * 16);
+                hctx.moveTo(nose.x + ux * (aseR + 4), nose.y + uy * (aseR + 4));
+                hctx.lineTo(lsp.x - ux * 13, lsp.y - uy * 13);
                 hctx.stroke();
                 hctx.restore();
               }
 
-              // Target Designator (TD) Box on target
-              const boxHalf = 13;
+              const boxHalf = 11;
               hctx.save();
-              hctx.strokeStyle = HUD_GREEN;
-              hctx.lineWidth = 1.75;
+              hctx.strokeStyle = HUD_BRIGHT;
+              hctx.lineWidth = 1.45;
               hctx.strokeRect(lsp.x - boxHalf, lsp.y - boxHalf, boxHalf * 2, boxHalf * 2);
-
               if (canShoot && Math.sin(nowMs / 140) > -0.3) {
                 hctx.beginPath();
-                hctx.moveTo(lsp.x, lsp.y - 6.5);
-                hctx.lineTo(lsp.x + 6.5, lsp.y);
-                hctx.lineTo(lsp.x, lsp.y + 6.5);
-                hctx.lineTo(lsp.x - 6.5, lsp.y);
+                hctx.moveTo(lsp.x, lsp.y - 5.5);
+                hctx.lineTo(lsp.x + 5.5, lsp.y);
+                hctx.lineTo(lsp.x, lsp.y + 5.5);
+                hctx.lineTo(lsp.x - 5.5, lsp.y);
                 hctx.closePath();
                 hctx.stroke();
               }
               hctx.restore();
 
               drawHudText(
-                `${distNM.toFixed(1)} | ${lockedPlayer.callsign}`,
-                lsp.x, lsp.y + boxHalf + 10, 'center', subFont, HUD_GREEN, true
+                `${distNM.toFixed(1)} ${lockedPlayer.callsign}`,
+                lsp.x, lsp.y + boxHalf + 9, 'center', 9, HUD_GREEN, true
               );
             }
 
-            // Dynamic Launch Zone (DLZ) bracket positioned cleanly outside right altitude tape
-            const dlzX = altX + 74 * hudScale;
-            const dlzTop = hudCY - 72 * hudScale;
-            const dlzH = 136 * hudScale;
+            // Dynamic Launch Zone (DLZ) inside right HUD combiner just left of Altitude Tape
+            const dlzX = altX - 12;
+            const dlzTop = hudCY - 58 * hudScale;
+            const dlzH = 112 * hudScale;
             const dlzScaleM = Math.max(RANGE_M, dlz.rMaxM * 1.15);
             const toDlzY = (meters) => {
               const f = Math.max(0, Math.min(1, meters / dlzScaleM));
@@ -3332,27 +3544,24 @@
             const tgtY  = toDlzY(distM);
 
             hctx.strokeStyle = HUD_GREEN;
-            hctx.lineWidth = 1.35;
+            hctx.lineWidth = 1.2;
             hctx.beginPath();
             hctx.moveTo(dlzX, dlzTop); hctx.lineTo(dlzX, dlzTop + dlzH);
-            hctx.moveTo(dlzX - 7, rMaxY); hctx.lineTo(dlzX, rMaxY);
-            hctx.moveTo(dlzX - 7, rMinY); hctx.lineTo(dlzX, rMinY);
+            hctx.moveTo(dlzX - 6, rMaxY); hctx.lineTo(dlzX, rMaxY);
+            hctx.moveTo(dlzX - 6, rMinY); hctx.lineTo(dlzX, rMinY);
             hctx.stroke();
-            // No-Escape Zone (Rtr..Rmin) box
             if (rMinY > rNeY + 2) {
-              hctx.strokeRect(dlzX - 7, rNeY, 7, rMinY - rNeY);
+              hctx.strokeRect(dlzX - 6, rNeY, 6, rMinY - rNeY);
             }
 
-            // Target Range Caret on DLZ
             hctx.beginPath();
             hctx.moveTo(dlzX - 1, tgtY);
-            hctx.lineTo(dlzX - 8, tgtY - 4);
-            hctx.lineTo(dlzX - 8, tgtY + 4);
+            hctx.lineTo(dlzX - 7, tgtY - 3.5);
+            hctx.lineTo(dlzX - 7, tgtY + 3.5);
             hctx.closePath();
             hctx.fillStyle = inNeZone ? HUD_BRIGHT : HUD_GREEN;
             hctx.fill();
 
-            // Fox-3 Active Pitbull Timer / TTI readout
             const activeFlight = activeFlights.find(f => f.targetId === lockedPlayer.id) || activeFlights[activeFlights.length - 1];
             const estAvgSpd = Math.max(380, ((m && m.maxMach) || 3.5) * 310 * 0.72);
             const estTti = Math.max(1, Math.round(distM / estAvgSpd));
@@ -3377,38 +3586,85 @@
             }
 
             const tBrg = Math.round(calcBearingDeg(myLLA[0], myLLA[1], tLLA.lat, tLLA.lon));
-            const dlzTxtX = dlzX + 10;
-            const dlzTxtAlign = 'left';
-            drawHudText(`${distNM.toFixed(1)} ${dlz.aspectTag}`, dlzTxtX, tgtY, dlzTxtAlign, subFont, HUD_GREEN, true);
-            drawHudText(`${smoothedClosureKt >= 0 ? '+' : ''}${Math.round(smoothedClosureKt)}`, dlzTxtX, dlzTop - 10, dlzTxtAlign, subFont);
-            drawHudText(ttiLabel, dlzTxtX, dlzTop + dlzH + 12, dlzTxtAlign, subFont, ttiColor, true);
-            drawHudText(`${String(tBrg).padStart(3, '0')}\u00B0`, dlzTxtX, dlzTop + dlzH + 24, dlzTxtAlign, subFont, HUD_DIM);
+            drawHudText(`${distNM.toFixed(1)} ${dlz.aspectTag}`, dlzX - 9, tgtY, 'right', 8.5, HUD_GREEN, true);
+            drawHudText(`${smoothedClosureKt >= 0 ? '+' : ''}${Math.round(smoothedClosureKt)}`, dlzX - 2, dlzTop - 9, 'right', 8.5);
+            drawHudText(`${ttiLabel} ${String(tBrg).padStart(3, '0')}\u00B0`, dlzX - 2, dlzTop + dlzH + 10, 'right', 8.5, ttiColor, true);
 
             if (canShoot && Math.sin(nowMs / 150) > 0) {
-              drawHudText(inNeZone ? 'SHOOT (RTR)' : 'SHOOT', nose.x, nose.y + aseR + 14, 'center', cockpitMode ? 12 : 13, HUD_SHOOT, true);
+              drawHudText(inNeZone ? 'SHOOT RTR' : 'SHOOT', nose.x, nose.y + aseR + 11, 'center', 10.5, HUD_SHOOT, true);
             }
           }
-        } else if (isGunMode) {
-          drawEegsFunnel(nose, hudScale, rollRad, gLoad, smoothedDriftDeg, false);
+        } else if (weaponMode === 'gun') {
+          drawStandardGunReticle(nose, hudScale, null, false, nowMs);
+        } else if (weaponMode === 'dogfight') {
+          drawEegsFunnel(nose, hudScale, rollRad, tel.gLoad, tel.driftDeg, false);
         }
       }
 
-      // Active Fox-3 Pitbull Banner even if pilot cranked/unlocked after missile went active!
+      // -- 7. LOWER CENTER: ACTIVE WEAPON MODE, STORE / AMMO & REAL WARNINGS --
+      const botY = combY + combH - Math.round(30 * hudScale);
+      let modeStatusLine = '';
+      let modeStatusCol  = HUD_BRIGHT;
+      let warnLine = '';
+      let warnCol  = HUD_AMBER;
+
+      if (weaponMode === 'missile') {
+        const readyTag = !m ? 'NO MSL' : (cd > 0 ? `WAIT ${cd}S` : 'RDY');
+        modeStatusLine = m ? `MSL  ${m.count} ${m.name}  ${readyTag}` : 'MSL  0 NONE  NO MSL';
+        modeStatusCol = !m ? theme.danger : (cd > 0 ? HUD_AMBER : HUD_BRIGHT);
+        if (loadout.length > 1) {
+          const rackStr = loadout.map((s, idx) => (idx === activeSlotIdx ? `[${s.name}:${s.count}]` : `${s.name}:${s.count}`)).join(' ');
+          drawHudText(rackStr, hudCX, botY + 12, 'center', 8.5, HUD_DIM);
+        } else {
+          drawHudText(`FOX${m ? (m.fox || 3) : '-'} / ${acmMode}`, hudCX, botY + 12, 'center', 8.5, HUD_DIM);
+        }
+        if (!m) {
+          warnLine = 'NO MSL';
+          warnCol = theme.danger;
+        } else if (cd > 0) {
+          warnLine = `WAIT ${cd}S`;
+          warnCol = HUD_AMBER;
+        }
+      } else {
+        const ammoStr = CONTROLS.unlimitedGunAmmo ? 'INF' : String(gunAmmoRemaining).padStart(3, '0');
+        const modeTag = weaponMode === 'dogfight' ? 'DGFT V-GUN' : 'GUN STD';
+        modeStatusLine = `${modeTag}  20MM ${ammoStr}`;
+        if (!CONTROLS.unlimitedGunAmmo && gunAmmoRemaining <= 0) {
+          modeStatusCol = theme.danger;
+          warnLine = 'AMMO EMPTY';
+          warnCol = theme.danger;
+        } else if (!CONTROLS.unlimitedGunAmmo && gunAmmoRemaining <= 120) {
+          modeStatusCol = HUD_AMBER;
+          warnLine = 'LOW AMMO';
+          warnCol = HUD_AMBER;
+        }
+        drawHudText(
+          weaponMode === 'dogfight' ? 'EEGS + VS SCAN' : 'EEGS MIL RETICLE',
+          hudCX, botY + 12, 'center', 8.5, HUD_DIM
+        );
+      }
+      drawHudText(modeStatusLine, hudCX, botY, 'center', 10, modeStatusCol, true);
+
+      if (warnLine) {
+        drawHudText(warnLine, hudCX, botY - 13, 'center', 9.5, warnCol, true);
+      }
+
+      // Active Fox-3 Pitbull banner even if shooter cranks/unlocks
       if (!lockedPlayer && activeFlights.length > 0) {
         const latest = activeFlights[activeFlights.length - 1];
         if (latest.fox === 3 && latest.isPitbull) {
-          drawHudText(`PITBULL A${String(latest.remainingSec).padStart(2, '0')}`, hudCX, hudCY - 52 * hudScale, 'center', 10.5, HUD_SHOOT, true);
+          drawHudText(`PITBULL A${String(latest.remainingSec).padStart(2, '0')}`, hudCX, hudCY - 36 * hudScale, 'center', 10, HUD_SHOOT, true);
         }
       }
 
-      // Active RWR / Rear-Aspect Threat Notification (tells pilot whether to pop CHAFF or FLARES)
+      // Real RWR / Threat Warning inside upper/lower warning zone (Zero fake alerts)
       if (rwrThreatAlert && Math.sin(nowMs / 180) > -0.35) {
         drawHudText(
           rwrThreatAlert.text,
           hudCX,
-          hudCY - ladderClipTop - 18,
+          hudCY + Math.round(52 * hudScale),
           'center',
-          11,
+          9.5,
           rwrThreatAlert.color || '#ffaa33',
           true
         );
@@ -3418,40 +3674,44 @@
       if (nowMs - lastGunHitFlashTs < 260) {
         hctx.save();
         hctx.strokeStyle = HUD_AMBER;
-        hctx.lineWidth = 2;
+        hctx.lineWidth = 1.6;
         hctx.beginPath();
-        hctx.moveTo(nose.x - 10, nose.y - 10); hctx.lineTo(nose.x - 4, nose.y - 4);
-        hctx.moveTo(nose.x + 10, nose.y - 10); hctx.lineTo(nose.x + 4, nose.y - 4);
-        hctx.moveTo(nose.x - 10, nose.y + 10); hctx.lineTo(nose.x - 4, nose.y + 4);
-        hctx.moveTo(nose.x + 10, nose.y + 10); hctx.lineTo(nose.x + 4, nose.y + 4);
+        hctx.moveTo(nose.x - 8, nose.y - 8); hctx.lineTo(nose.x - 3, nose.y - 3);
+        hctx.moveTo(nose.x + 8, nose.y - 8); hctx.lineTo(nose.x + 3, nose.y - 3);
+        hctx.moveTo(nose.x - 8, nose.y + 8); hctx.lineTo(nose.x - 3, nose.y + 3);
+        hctx.moveTo(nose.x + 8, nose.y + 8); hctx.lineTo(nose.x + 3, nose.y + 3);
         hctx.stroke();
-        drawHudText('HIT', nose.x + 14, nose.y - 8, 'left', 10, HUD_AMBER, true);
+        drawHudText('HIT', nose.x + 11, nose.y - 6, 'left', 9, HUD_AMBER, true);
         hctx.restore();
       }
 
-      // Cockpit Safety Warnings ("PULL UP" / "OVER G" on HUD + Betty Voice)
-      if (ac.airborne && aglFt > 25 && aglFt < 600 && vsFpm < -1400) {
+      // Cockpit Safety Warnings ("PULL UP" / "OVER G" + Betty Voice)
+      if (ac.airborne && tel.aglFt > 25 && tel.aglFt < 600 && tel.vsFpm < -1400) {
         if (Math.sin(nowMs / 110) > -0.2) {
-          drawHudText('PULL UP', hudCX, hudCY - 38 * hudScale, 'center', 14, '#ff5555', true);
+          drawHudText('PULL UP', hudCX, hudCY - 24 * hudScale, 'center', 12, theme.danger, true);
         }
         speakBetty('Pull up', 4200);
-      } else if (Math.abs(gLoad) >= 7.8) {
+      } else if (Math.abs(tel.gLoad) >= 7.8) {
         if (Math.sin(nowMs / 110) > -0.2) {
-          drawHudText('OVER G', hudCX, hudCY - 38 * hudScale, 'center', 13, HUD_AMBER, true);
+          drawHudText('OVER G', hudCX, hudCY - 24 * hudScale, 'center', 11, HUD_AMBER, true);
         }
         speakBetty('Over G', 4200);
       }
 
-      // Crisp dark-backed keyhint strip anchored cleanly near the bottom of screen
+      if (cockpitMode) {
+        hctx.restore(); // End cockpit combiner glass clip
+      }
+
+      // Crisp bottom-edge keyhint strip outside cockpit combiner glass
       const hintStr = buildControlsHint(true);
-      const hintY = Math.min(H - 18, Math.max(hdgY + 56, H - 22));
+      const hintY = H - 15;
       hctx.save();
-      hctx.font = '600 10.5px "Consolas", "Lucida Console", ui-monospace, monospace';
-      const hintW = Math.min(W - 24, hctx.measureText(hintStr).width + 22);
-      hctx.fillStyle = 'rgba(0, 12, 4, 0.62)';
-      hctx.fillRect(W * 0.5 - hintW / 2, hintY - 9, hintW, 18);
+      hctx.font = '600 9.5px "Consolas", "Lucida Console", ui-monospace, monospace';
+      const hintW = Math.min(W - 24, hctx.measureText(hintStr).width + 20);
+      hctx.fillStyle = 'rgba(0, 12, 4, 0.56)';
+      hctx.fillRect(W * 0.5 - hintW / 2, hintY - 8, hintW, 16);
       hctx.restore();
-      drawHudText(hintStr, W * 0.5, hintY, 'center', 10.5, HUD_BRIGHT, true);
+      drawHudText(hintStr, W * 0.5, hintY, 'center', 9.5, HUD_BRIGHT, true);
 
       hctx.restore();
     }
@@ -3537,10 +3797,11 @@
         html += `</div>`;
       });
 
-      html += `<div style="display:flex;gap:6px;margin-bottom:8px">`;
+      html += `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">`;
       if (draftLoadout.length < maxT) {
         html += `<button id="ls-add" style="background:#001a00;border:1px solid #33ff66;color:#33ff66;font-size:10px;padding:3px 10px;cursor:pointer">+ ADD TYPE</button>`;
       }
+      html += `<button id="ls-rearm-gun" style="background:#001a00;border:1px solid #83FF91;color:#83FF91;font-size:10px;padding:3px 8px;cursor:pointer">REARM 20MM (${CONTROLS.unlimitedGunAmmo ? 'INF' : gunAmmoRemaining})</button>`;
       html += `<button id="ls-clean" style="background:#1c1200;border:1px solid #ffcc44;color:#ffcc44;font-size:10px;padding:3px 10px;cursor:pointer;margin-left:auto">MISSILE FREE (CLEAN)</button>`;
       html += `</div>`;
 
@@ -3584,6 +3845,14 @@
           }
         }
       });
+
+      const rearmGunBtn = document.getElementById('ls-rearm-gun');
+      if (rearmGunBtn) {
+        rearmGunBtn.addEventListener('click', () => {
+          rearmGunAmmo(false);
+          rearmGunBtn.textContent = `REARM 20MM (${CONTROLS.unlimitedGunAmmo ? 'INF' : gunAmmoRemaining})`;
+        });
+      }
 
       document.getElementById('ls-clean').addEventListener('click', applyCleanMissileFree);
 
@@ -3829,18 +4098,23 @@
     let gunsKeyHeld   = false;
     let gunsMouseHeld = false;
 
-    // -- Toggle arm --------------------------------------------------------
+    // -- Toggle arm (Master Switch) ----------------------------------------
+    let lastHudCamMode = null;
     function toggleArm() {
       armed = !armed;
       if (armed) {
-        activeMissile = getNextMissile();
+        activeMissile = (loadout[activeSlotIdx] && loadout[activeSlotIdx].count > 0)
+          ? loadout[activeSlotIdx]
+          : getNextMissile();
+        lastHudCamMode = window.geofs && geofs.camera ? geofs.camera.currentMode : null;
         dcsHudCanvas.style.display = 'block';
         suppressGeofsBuiltinHud(true);
         setTimeout(() => { if (armed) suppressGeofsBuiltinHud(true); }, 250);
         unlock();
         startScan();
         updateIrGrowl();
-        showNotif(`MASTER ARM - ${activeMissile ? activeMissile.name : 'NO MISSILES'}`, '#33ff66', 'master_arm');
+        const modeTxt = weaponMode === 'dogfight' ? 'DGFT' : weaponMode === 'gun' ? 'GUN' : (activeMissile ? activeMissile.name : 'NO MSL');
+        showNotif(`MASTER ARM ON - ${modeTxt}`, '#83FF91', 'master_arm');
       } else {
         dcsHudCanvas.style.display = 'none';
         hctx.clearRect(0, 0, dcsHudCanvas.width, dcsHudCanvas.height);
@@ -3848,7 +4122,6 @@
         stopScan();
         stopIrGrowl();
         unlock();
-        activeMissile = null;
         if (CONTROLS.requireArmForGuns && (gunsKeyHeld || gunsMouseHeld)) {
           gunsKeyHeld = false;
           gunsMouseHeld = false;
@@ -3868,7 +4141,11 @@
       const tick = (nowMs) => {
         if (!armed) { scanRAF = null; return; }
         hudSuppressCheckTick++;
-        if (hudSuppressCheckTick % 90 === 0) suppressGeofsBuiltinHud(true);
+        const curCamMode = window.geofs && geofs.camera ? geofs.camera.currentMode : null;
+        if (curCamMode !== lastHudCamMode || hudSuppressCheckTick % 30 === 0) {
+          lastHudCamMode = curCamMode;
+          suppressGeofsBuiltinHud(true);
+        }
 
         const sp = getNoseScreenPos();
         if (sp) nosePos = sp;
@@ -4225,13 +4502,15 @@
       const mslBind = CONTROLS.fireMissileKey ? fmtKey(CONTROLS.fireMissileKey) : fmtMouse(CONTROLS.fireMissileMouse);
       const cmsBind = CONTROLS.deployFlaresKey ? fmtKey(CONTROLS.deployFlaresKey) : fmtMouse(CONTROLS.deployFlaresMouse);
       const cycK = fmtKey(CONTROLS.cycleWeaponKey);
+      const modeLbl = weaponMode === 'dogfight' ? 'DGFT' : weaponMode === 'gun' ? 'GUN' : 'MSL';
       return `[${fmtKey(CONTROLS.armToggleKey)}] ${armLbl}  ` +
              `[${gunBind}] GUN  ` +
              `[${mslBind}] MSL  ` +
              `[${cycK}] CYC  ` +
-             `[S+${cycK}] ${weaponMode === 'gun' ? 'GUN' : 'MSL'}  ` +
+             `[S+${cycK}] ${modeLbl}  ` +
              `[S+E] ${acmMode}  ` +
              `[S+H] HUD  ` +
+             `[S+B] BRT  ` +
              `[S+C] CHF  ` +
              `[${cmsBind}] ${CMS_MODES[cmsModeIdx]}  ` +
              `[${fmtKey(CONTROLS.loadoutToggleKey)}] LOAD  ` +
@@ -4318,6 +4597,13 @@
         e.preventDefault();
         e.stopPropagation();
         if (!e.repeat) cycleHudTheme();
+        return;
+      }
+
+      if (e.shiftKey && (matchKey(e.key, CONTROLS.hudBrightnessKey) || e.code === 'KeyB')) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) cycleHudBrightness();
         return;
       }
 
@@ -4581,22 +4867,43 @@
         const dt  = Math.min(Math.max((now - lastGunFrameTs) / 1000, 0), 0.05);
         lastGunFrameTs = now;
 
+        const acLoop = geofs.aircraft && geofs.aircraft.instance;
+        if (acLoop && !acLoop.airborne && (acLoop.groundSpeed || 0) < 3 && gunAmmoRemaining < GUN_MAX_AMMO && !gunFiring) {
+          rearmGunAmmo(true);
+        }
+
         if (gunFiring) {
-          if (gunSmokeAnchor) {
-            try {
-              const mLLA = getGunMuzzleAnchor();
-              if (mLLA) {
-                gunSmokeAnchor.lla[0] = mLLA[0];
-                gunSmokeAnchor.lla[1] = mLLA[1];
-                gunSmokeAnchor.lla[2] = mLLA[2];
-              }
-            } catch (e) {}
+          if (!CONTROLS.unlimitedGunAmmo) {
+            gunAmmoFloat = Math.max(0, gunAmmoFloat - GUN_ROUNDS_PER_SEC * dt);
+            gunAmmoRemaining = Math.ceil(gunAmmoFloat);
+            if (gunAmmoRemaining <= 120 && gunAmmoRemaining > 0 && !lowAmmoNotified) {
+              lowAmmoNotified = true;
+              showNotif(`LOW 20MM AMMO: ${gunAmmoRemaining} RDS`, '#ffd24d');
+            }
+            if (gunAmmoRemaining <= 0) {
+              gunAmmoRemaining = 0;
+              gunAmmoFloat = 0;
+              stopGuns();
+              showNotif('20MM AMMO EMPTY', '#ff5c5c');
+            }
           }
-          gunSpawnAccum += dt;
-          const spawnInterval = 1 / GUN_RATE;
-          while (gunSpawnAccum >= spawnInterval) {
-            gunSpawnAccum -= spawnInterval;
-            spawnTracer();
+          if (gunFiring) {
+            if (gunSmokeAnchor) {
+              try {
+                const mLLA = getGunMuzzleAnchor();
+                if (mLLA) {
+                  gunSmokeAnchor.lla[0] = mLLA[0];
+                  gunSmokeAnchor.lla[1] = mLLA[1];
+                  gunSmokeAnchor.lla[2] = mLLA[2];
+                }
+              } catch (e) {}
+            }
+            gunSpawnAccum += dt;
+            const spawnInterval = 1 / GUN_RATE;
+            while (gunSpawnAccum >= spawnInterval) {
+              gunSpawnAccum -= spawnInterval;
+              spawnTracer();
+            }
           }
         }
 
@@ -4735,6 +5042,10 @@
 
     function startGuns() {
       if (gunFiring) return;
+      if (!CONTROLS.unlimitedGunAmmo && gunAmmoRemaining <= 0) {
+        showNotif('20MM AMMO EMPTY (LAND OR OPEN LOADOUT TO REARM)', '#ff5c5c');
+        return;
+      }
       gunFiring = true;
       gunSpawnAccum = 1 / GUN_RATE;
       startGunAudio();
@@ -4813,8 +5124,9 @@
       `<div style="display:flex;gap:3px;align-items:center">` +
       `<span id="rdr-range" style="color:#6bff85;font-size:9px;margin-right:1px">80NM</span>` +
       `<button id="rdr-mode-btn" title="Radar Scan Mode" style="background:#001f09;border:1px solid #2ab84d;color:#6bff85;font-family:monospace;font-size:9px;padding:1px 4px;cursor:pointer">TWS</button>` +
-      `<button id="rdr-acm-btn" title="ACM Dogfight Sub-Mode [Shift+E]" style="background:#001f09;border:1px solid #2ab84d;color:#6bff85;font-family:monospace;font-size:9px;padding:1px 4px;cursor:pointer">BOR</button>` +
+      `<button id="rdr-acm-btn" title="ACM / Gun Sub-Mode [Shift+E]" style="background:#001f09;border:1px solid #2ab84d;color:#6bff85;font-family:monospace;font-size:9px;padding:1px 4px;cursor:pointer">BOR</button>` +
       `<button id="rdr-hud-btn" title="HUD Contrast/Color [Shift+H]" style="background:#001f09;border:1px solid #2ab84d;color:#6bff85;font-family:monospace;font-size:9px;padding:1px 4px;cursor:pointer">DAY</button>` +
+      `<button id="rdr-brt-btn" title="HUD Brightness [Shift+B]" style="background:#001f09;border:1px solid #2ab84d;color:#6bff85;font-family:monospace;font-size:9px;padding:1px 4px;cursor:pointer">100%</button>` +
       `<button id="rdr-cms-btn" title="Countermeasure Program [MMB]" style="background:#001f09;border:1px solid #2ab84d;color:#ffcc44;font-family:monospace;font-size:9px;padding:1px 4px;cursor:pointer">F+C</button>` +
       `<button id="rdr-rng-btn" title="Radar Range" style="background:#001f09;border:1px solid #2ab84d;color:#6bff85;font-family:monospace;font-size:9px;padding:1px 4px;cursor:pointer">RNG</button>` +
       `<button id="rdr-tog-btn" title="Hide/Show Scope" style="background:#001f09;border:1px solid #2ab84d;color:#6bff85;font-family:monospace;font-size:9px;padding:1px 4px;cursor:pointer">HID</button>` +
@@ -5233,15 +5545,21 @@
     function syncFcrModeButtons() {
       const acmBtn = document.getElementById('rdr-acm-btn');
       const hudBtn = document.getElementById('rdr-hud-btn');
+      const brtBtn = document.getElementById('rdr-brt-btn');
       const cmsBtn = document.getElementById('rdr-cms-btn');
       if (acmBtn) {
-        acmBtn.textContent = acmMode === 'VS' ? 'VS' : 'BOR';
-        acmBtn.style.color = acmMode === 'VS' ? '#99ffaa' : '#6bff85';
+        acmBtn.textContent = isAnyGunMode()
+          ? (weaponMode === 'dogfight' ? 'DGF' : 'STD')
+          : (acmMode === 'VS' ? 'VS' : 'BOR');
+        acmBtn.style.color = (acmMode === 'VS' || weaponMode === 'dogfight') ? '#99ffaa' : '#6bff85';
       }
       if (hudBtn) {
         const hudTags = ['DAY', 'HIC', 'AMB'];
         hudBtn.textContent = hudTags[hudThemeIdx] || 'DAY';
         hudBtn.style.color = hudThemeIdx === 2 ? '#ffb84d' : '#6bff85';
+      }
+      if (brtBtn) {
+        brtBtn.textContent = `${Math.round(hudBrightness * 100)}%`;
       }
       if (cmsBtn) {
         cmsBtn.textContent = CMS_MODES[cmsModeIdx] || 'F+C';
@@ -5255,6 +5573,7 @@
     });
     document.getElementById('rdr-acm-btn').addEventListener('click', () => { toggleAcmMode(); });
     document.getElementById('rdr-hud-btn').addEventListener('click', () => { cycleHudTheme(); });
+    document.getElementById('rdr-brt-btn').addEventListener('click', () => { cycleHudBrightness(); });
     document.getElementById('rdr-cms-btn').addEventListener('click', () => { cycleCmsMode(); });
     document.getElementById('rdr-rng-btn').addEventListener('click', () => {
       rangeIdx = (rangeIdx + 1) % RANGES_NM.length;
